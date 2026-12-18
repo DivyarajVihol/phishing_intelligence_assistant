@@ -1,6 +1,7 @@
 """Analysis views (Phases 10 & 11)."""
 from typing import Any
 
+from django.conf import settings
 from django.core.paginator import Paginator
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -22,6 +23,7 @@ _LEVEL_MAP = {
 
 def submit(request: HttpRequest) -> HttpResponse:
     """Handle URL submission form rendering and analysis orchestration."""
+    redirect_enabled = bool(getattr(settings, "ENABLE_REDIRECT_CHECK", False))
     if request.method == "POST":
         form = URLSubmissionForm(request.POST)
         if form.is_valid():
@@ -31,10 +33,10 @@ def submit(request: HttpRequest) -> HttpResponse:
                 return redirect(reverse("result", kwargs={"id": investigation.id}))
             except InvalidURLError as exc:
                 form.add_error("url", str(exc))
-        return render(request, "analysis/submit.html", {"form": form})
+        return render(request, "analysis/submit.html", {"form": form, "redirect_check_enabled": redirect_enabled})
 
     form = URLSubmissionForm()
-    return render(request, "analysis/submit.html", {"form": form})
+    return render(request, "analysis/submit.html", {"form": form, "redirect_check_enabled": redirect_enabled})
 
 
 def result(request: HttpRequest, id: int) -> HttpResponse:

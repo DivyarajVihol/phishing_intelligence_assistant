@@ -58,7 +58,7 @@ def _format_parsed_rows(parsed: dict[str, Any]) -> list[list[str]]:
 
 
 def _format_enrichment_explanation(finding: dict[str, Any]) -> str:
-    """Append approximate years to domain age explanations when >= 1 year."""
+    """Append approximate years to domain age explanations and format redirect hops."""
     text = str(finding.get("explanation", ""))
     m = re.match(r"^Domain age is (\d+) days\.$", text)
     if m:
@@ -66,7 +66,10 @@ def _format_enrichment_explanation(finding: dict[str, Any]) -> str:
         years = days // 365
         if years >= 1:
             return f"Domain age is {days} days (about {years} year{'s' if years != 1 else ''})."
-    return text
+    parts = [text]
+    for idx, hop in enumerate(finding.get("hops") or [], start=1):
+        parts.append(f"Hop {idx}: {hop.get('source', '')} -> {hop.get('destination', '')} (HTTP {hop.get('status_code', '')})")
+    return "\n".join(parts)
 
 
 def make_pdf_styles() -> dict[str, ParagraphStyle]:
@@ -168,6 +171,8 @@ def build_intel_and_ml_sections(report: dict[str, Any], styles: dict[str, Paragr
             f"Model score: {esc(ml['score'])} | Threshold: {esc(ml['threshold'])}",
             styles["body"],
         ))
+    elif (report.get("parsed_components") or {}).get("is_ip_host"):
+        story.append(Paragraph("ML is not applicable to IP-address hosts (the model was trained on domain names).", styles["body"]))
     else:
         story.append(Paragraph("Machine learning prediction is not available.", styles["body"]))
     return story

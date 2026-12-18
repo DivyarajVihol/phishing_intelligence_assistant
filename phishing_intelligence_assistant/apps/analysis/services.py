@@ -21,6 +21,7 @@ from apps.url_analyzer.domain_checks import check_dns, check_rdap
 from apps.url_analyzer.lexical import check_lexical
 from apps.url_analyzer.obfuscation import check_obfuscation
 from apps.url_analyzer.parser import parse_url
+from apps.url_analyzer.redirects import check_redirects
 
 logger = logging.getLogger(__name__)
 
@@ -90,8 +91,33 @@ def _run_dns_rdap(parsed: ParsedURL) -> list[Finding]:
     return findings
 
 
+def _run_redirects(parsed: ParsedURL) -> list[Finding]:
+    """Execute controlled redirect checks only when ENABLE_REDIRECT_CHECK is True."""
+    if not getattr(settings, "ENABLE_REDIRECT_CHECK", False):
+        return []
+    timeout = float(getattr(settings, "EXTERNAL_TIMEOUT_SECONDS", 5))
+    try:
+        return check_redirects(parsed, timeout=timeout)
+    except Exception as exc:
+        logger.warning("Redirect check failed: %s", exc)
+        return [Finding(
+            check_name="redirect.chain", category="enrichment", status="unavailable", severity="info",
+            explanation="Redirect check was unavailable.", source="redirect",
+        )]
+
+
 def _run_ml(parsed: ParsedURL) -> tuple[Optional[Prediction], list[Finding]]:
-    """Execute ML prediction, converting result or failure to Finding."""
+    """Execute ML prediction, skipping IP-literal hosts and mapping failures."""
+    if parsed.is_ip_host:
+        return None, [Finding(
+            check_name="ml.prediction",
+            category="ml",
+            status="not_run",
+            severity="info",
+            explanation="ML is not applicable to IP-address hosts (the model was trained on domain names).",
+            evidence={"reason": "ip_host"},
+            source="ml_engine",
+        )]
     try:
         pred = predict(parsed)
         finding = Finding(
@@ -228,7 +254,7 @@ def analyse_url(raw: str) -> Investigation:
     brand_findings = _run_brand(parsed)
     ml_pred, ml_findings = _run_ml(parsed)
     lookups, intel_findings = _run_threat_intel(parsed)
-    enrichment_findings = _run_dns_rdap(parsed)
+    enrichment_findings = _run_dns_rdap(parsed) + _run_redirects(parsed)
 
     all_findings = lexical_findings + obfuscation_findings + brand_findings + ml_findings + intel_findings + enrichment_findings
     assessment = assess(all_findings)

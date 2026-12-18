@@ -164,6 +164,8 @@
         </tbody>
     </table>
     <p class="notice">This model only looks at the domain name, so it can miss phishing hosted on shared platforms. It is a supporting signal only.</p>
+    {% elif parsed and parsed.is_ip_host %}
+    <p class="muted-text">ML is not applicable to IP-address hosts (the model was trained on domain names).</p>
     {% else %}
     <p class="muted-text">Machine learning prediction is not available for this investigation.</p>
     {% endif %}
@@ -181,6 +183,13 @@
                 <span class="chip chip--{{ f.severity }}">{{ f.severity }}</span>
             </div>
             <p class="finding-explanation">{{ f.explanation }}</p>
+            {% if f.evidence.hops %}
+            <ul class="redirect-hops">
+                {% for hop in f.evidence.hops %}
+                <li><code>{{ hop.source }}</code> &rarr; <code>{{ hop.destination }}</code> (HTTP {{ hop.status_code }})</li>
+                {% endfor %}
+            </ul>
+            {% endif %}
         </div>
         {% endfor %}
     </div>

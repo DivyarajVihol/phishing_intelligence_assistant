@@ -116,6 +116,20 @@ Resilience and fault-tolerance scenarios.
 
 ---
 
+## 7. Controlled Redirect Checker (Phase 13, `ENABLE_REDIRECT_CHECK=True`)
+
+Manual verification cases with `ENABLE_REDIRECT_CHECK=True` in `.env`. Leave blank when not yet run.
+
+| # | Scenario / Defanged URL | Expected Result | Actual Level | Actual Score | Intel Result | ML Result | Notes |
+| :-: | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 31 | **Flag Off (Default)**<br>`hxxps://www[.]google[.]com/` | No `redirect.*` findings; submit notice hidden | | | | | Verify `ENABLE_REDIRECT_CHECK=False` |
+| 32 | **Single-Host No Redirect**<br>`hxxps://example[.]com/` | `redirect.chain` clear (`info`, 0 pts), 0 hops | | | | | Verify submit notice visible when flag on |
+| 33 | **Cross-Domain Redirect**<br>`hxxp://bit[.]ly/...` (or shortener) | `redirect.chain` flagged (`low`), hops shown defanged | | | | | Verify hops are plain text, no `<a href>` |
+| 34 | **Blocked Private/Loopback Target**<br>`hxxp://127[.]0[.]0[.]1/login` | `redirect.blocked` flagged (`medium`), not fetched | | | | | Verify SSRF guard blocks before network |
+| 35 | **Blocked `localhost` Target**<br>`hxxp://localhost/admin` | `redirect.blocked` flagged (`medium`), not fetched | | | | | Verify `localhost` blocked |
+
+---
+
 ## Test Execution Summary
 
 | Test Category | Total Cases | Completed | Remaining | Tester | Date |
@@ -126,4 +140,5 @@ Resilience and fault-tolerance scenarios.
 | 4. URLhaus Malware URLs | 4 | 0 | 4 | — | — |
 | 5. Unseen URLs | 4 | 0 | 4 | — | — |
 | 6. Service-Failure Cases | 4 | 0 | 4 | — | — |
-| **Total** | **30** | **7** | **23** | | |
+| 7. Controlled Redirect Checker | 5 | 0 | 5 | — | — |
+| **Total** | **35** | **7** | **28** | | |

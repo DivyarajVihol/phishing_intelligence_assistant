@@ -29,6 +29,9 @@
 
     <div class="lookup-notice">
         <p class="notice">URLs submitted for analysis are queried against third-party threat intelligence services (PhishTank and URLhaus). Do not submit private credentials or internal company URLs.</p>
+        {% if redirect_check_enabled %}
+        <p class="notice">Redirect checking is enabled: the server contacts the submitted URL's host to read redirect headers without downloading page content.</p>
+        {% endif %}
     </div>
 </div>
 {% endblock %}

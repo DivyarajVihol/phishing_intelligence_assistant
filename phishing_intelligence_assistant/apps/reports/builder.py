@@ -120,7 +120,13 @@ def _build_findings(
         for f in findings if f.category == "heuristic" and f.status != "unavailable"
     ]
     enrichment = [
-        {"check_name": f.check_name, "severity": f.severity, "explanation": f.explanation}
+        {
+            "check_name": f.check_name,
+            "severity": f.severity,
+            "explanation": f.explanation,
+            "hops": (f.evidence or {}).get("hops", []),
+            "blocked_reason": (f.evidence or {}).get("blocked_reason", ""),
+        }
         for f in findings if f.category == "enrichment" and f.status != "unavailable"
     ]
     unavailable = [

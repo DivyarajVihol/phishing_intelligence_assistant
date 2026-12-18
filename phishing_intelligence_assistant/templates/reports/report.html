@@ -162,6 +162,13 @@
                     <span class="chip chip--{{ f.severity }}">{{ f.severity }}</span>
                 </div>
                 <p class="finding-explanation">{{ f.explanation }}</p>
+                {% if f.hops %}
+                <ul class="redirect-hops">
+                    {% for hop in f.hops %}
+                    <li><code>{{ hop.source }}</code> &rarr; <code>{{ hop.destination }}</code> (HTTP {{ hop.status_code }})</li>
+                    {% endfor %}
+                </ul>
+                {% endif %}
             </div>
             {% endfor %}
         </div>
@@ -200,6 +207,8 @@
                 </tbody>
             </table>
         </div>
+        {% elif report.parsed_components.is_ip_host %}
+        <p class="muted-text">ML is not applicable to IP-address hosts (the model was trained on domain names).</p>
         {% else %}
         <p class="muted-text">Machine learning prediction is not available for this investigation.</p>
         {% endif %}
