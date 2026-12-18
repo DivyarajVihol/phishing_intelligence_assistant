@@ -29,6 +29,8 @@ An explainable, defensible investigation assistant for suspicious URLs. The assi
   - **URLhaus**: Queries active malware distribution intelligence (reported strictly as malware intelligence, never conflated with phishing).
 - **DNS & Domain-Age (RDAP) Enrichment** (`apps/url_analyzer/domain_checks.py`):
   - Optional DNS record and domain-age (RDAP) checks (OFF by default; enable with `ENABLE_DNS_RDAP=True` in `.env`).
+- **Controlled Redirect Checker** (`apps/url_analyzer/redirects.py`):
+  - Optional server-side HTTP redirect chain checker (OFF by default; enable with `ENABLE_REDIRECT_CHECK=True` in `.env`). Follows up to 5 hops using HEAD (falling back to streaming GET if refused), pins connections to validated public IPs, blocks private/loopback/link-local/reserved IPs and non-HTTP(S) schemes/ports, and never downloads response bodies.
 - **Machine Learning Engine**: Domain-level classifier (model v2) trained on the PhiUSIIL dataset plus PhishTank verified phishing (shared-hosting domains excluded from training), with the decision threshold chosen on validation so about 90% of what it flags is truly phishing.
 - **Explainable Risk Engine**:
   - Deterministic 0–100 risk score and categorical tiers (`High risk`, `Medium risk`, `Low observed risk`, `Inconclusive`).
@@ -104,7 +106,7 @@ Configure the following variables in your `.env` file (never commit real secrets
 | `ENABLE_URLHAUS` | `True` | Enable URLhaus malware intelligence lookups |
 | `URLHAUS_AUTH_KEY` | *(empty)* | Required Auth-Key for URLhaus API lookups |
 | `ENABLE_DNS_RDAP` | `False` | Feature flag for DNS/RDAP enrichment (optional phase) |
-| `ENABLE_REDIRECT_CHECK` | `False` | Reserved for the optional redirect checker (Phase 13, not built yet); currently has no effect. |
+| `ENABLE_REDIRECT_CHECK` | `False` | Feature flag for the optional controlled redirect checker (OFF by default; set `True` to enable) |
 | `EXTERNAL_TIMEOUT_SECONDS` | `5` | Network timeout in seconds for outbound calls |
 | `MAX_URL_LENGTH` | `2048` | Maximum accepted length for submitted URLs |
 | `LOOKUP_CACHE_TTL_SECONDS` | `3600` | In-memory lookup cache TTL in seconds |
@@ -189,7 +191,7 @@ phishing_intelligence_assistant/
 - **Resilient Network Handling**: All outbound requests enforce strict timeouts (`EXTERNAL_TIMEOUT_SECONDS`). Feeds that timeout or error report as "Unavailable", never "no match".
 - **Separated Evidence**: Threat intelligence matches, heuristic findings, ML predictions, and unavailable checks are displayed in distinct sections.
 - **Secret Isolation**: Credentials and API keys are read only from environment variables, never logged or exposed.
-- **Minimal Outbound Data**: When the optional DNS/RDAP checks are enabled, the registered domain (not the full URL) is sent to the DNS resolver and to `rdap.org`; PhishTank and URLhaus always receive the submitted URL, as the Submit page notice says.
+- **Minimal Outbound Data**: When the optional DNS/RDAP checks are enabled, the registered domain (not the full URL) is sent to the DNS resolver and to `rdap.org`. When the optional redirect checker is enabled (`ENABLE_REDIRECT_CHECK=True`), the server contacts the submitted URL's host only to read HTTP redirect headers (HEAD/streaming GET) without downloading response bodies; the Submit page displays a notice whenever this flag is on. PhishTank and URLhaus always receive the submitted URL, as the Submit page notice says.
 - **Offline Testing**: Automated test suites are completely isolated from live network resources.
 
 ---
@@ -197,9 +199,10 @@ phishing_intelligence_assistant/
 ## Known Limitations
 
 - **v2 ML Model Scope**: The active v2 model evaluates lexical features derived exclusively from the registered domain name (mostly an ending signal, and weak on `.com`). At its strict threshold, it catches about 40% of phishing on test data and about 72% of recent PhishTank domains. It cannot identify path-based phishing on shared hosting platforms (e.g. `vercel.app`, `firebaseapp.com`), and serves only as a supporting indicator contributing at most 30 points to the risk score.
+- **IP-Address Hosts and ML**: The machine learning model is skipped for IP-address hosts because it was trained on domain names.
 - **Popular Domain False Positives**: The v2 model still flags `google.com` at about 0.86 (adding about 12 points), which is why ML adds at most 30 points and never decides the risk level alone.
 - **Threat Intelligence Coverage**: Lookups cover only URLs previously identified and listed in PhishTank or URLhaus. A "no match" finding indicates absence from the database, not that a URL is benign. URLhaus represents malware intelligence, not phishing.
-- **Optional Modules**: Phase 12 (optional DNS record and RDAP domain-age enrichment) is built but OFF by default (`ENABLE_DNS_RDAP=False`). Phase 13 (controlled HTTP redirect checker) is NOT built yet.
+- **Optional Modules**: Phase 12 (optional DNS record and RDAP domain-age enrichment, `ENABLE_DNS_RDAP=False`) and Phase 13 (controlled HTTP redirect checker, `ENABLE_REDIRECT_CHECK=False`) are built and OFF by default.
 - **Timezone**: All displayed analysis and query timestamps are normalized and rendered in UTC.
 - **History Date Filtering**: History date input pickers conform to the host browser's regional date format.
 
