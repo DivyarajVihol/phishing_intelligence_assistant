@@ -45,7 +45,7 @@ An explainable, defensible investigation assistant for suspicious URLs. The assi
 ## Tech Stack
 
 - **Backend**: Python 3.14.x (developed and tested on Python 3.14.4), Django 5.2 LTS, SQLite, LocMemCache, `reportlab==5.1.1` (PDF).
-- **Analysis & ML**: `urllib.parse`, `tldextract`, scikit-learn, pandas 2.3.x, joblib, `dnspython==2.9.2` (DNS).
+- **Analysis & ML**: `urllib.parse`, `tldextract`, scikit-learn, pandas 2.3.x, numpy, joblib, `dnspython==2.9.2` (DNS).
 - **HTTP & Config**: `requests`, `python-dotenv`.
 - **Frontend**: Django templates, vanilla CSS (custom design tokens), vanilla JavaScript. No external CDNs or UI libraries.
 
@@ -205,6 +205,7 @@ phishing_intelligence_assistant/
 - **Optional Modules**: Phase 12 (optional DNS record and RDAP domain-age enrichment, `ENABLE_DNS_RDAP=False`) and Phase 13 (controlled HTTP redirect checker, `ENABLE_REDIRECT_CHECK=False`) are built and OFF by default.
 - **Timezone**: All displayed analysis and query timestamps are normalized and rendered in UTC.
 - **History Date Filtering**: History date input pickers conform to the host browser's regional date format.
+- **Code Size Limits**: Test files may exceed 200 lines / 30-line functions because of fixtures; application code follows the limits.
 
 ---
 
