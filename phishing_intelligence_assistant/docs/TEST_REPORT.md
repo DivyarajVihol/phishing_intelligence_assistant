@@ -25,7 +25,7 @@ This document provides structured manual verification test cases for the Phishin
    - Review the **Result** page (`/result/<id>/`), **Report** page (`/report/<id>/`), and **History** page (`/history/`).
    - Fill in the actual result columns (`Actual Level`, `Actual Score`, `Intel Result`, `ML Result`, and `Notes`) in the tables below.
 5. For service-failure test cases:
-   - Apply the scenario condition (e.g. clear `URLHAUS_AUTH_KEY` in `.env` or temporarily rename `ml/artifacts/model-v1.joblib`).
+   - Apply the scenario condition (e.g. clear `URLHAUS_AUTH_KEY` in `.env` or temporarily rename `ml/artifacts/model-v2.joblib`).
    - Restart `python manage.py runserver` when changing environment variables.
    - Execute the test and verify that the system handles the failure gracefully with "Unavailable" or "Not configured" states without a 500 server error.
    - Restore the original setting or artifact when finished.
@@ -71,9 +71,9 @@ Confirmed or active phishing mimicry patterns and reported lures.
 | 13 | `hxxps://secure-login-verify-83921[.]xyz/account/update` | High/Medium risk (multiple heuristics + ML phishing-like) | Medium risk | 35 | No matches | Phishing-like (0.9978, 30 pts) | Lexical 5 + ML 30; suspicious-looking made-up domain. |
 | 14 | `hxxps://paypal[.]com[.]example-login[.]com/verify` | High/Medium risk (mimicry heuristic flagged) | Medium risk | 43 | No matches | Phishing-like (0.8980, 23 pts) | Obfuscation + brand 15, lexical 5, ML 23. Suspicious brand in subdomain. |
 | 15 | `hxxps://orange-1[.]vercel[.]app/` | High risk (PhishTank match, score ≥ 90) | High risk | 90 | PhishTank match (record 9487360) | Not phishing-like (0.3036) | Known phishing from PhishTank. Miss caused by the domain-only v1 model on a shared hosting platform (vercel.app). |
-| 16 | `hxxp://apple-id-verification-security[.]top/login` | High risk (brand keyword, suspicious TLD, HTTP) | | | | | |
-| 17 | `hxxps://netflix-account-billing-update[.]club/signin` | High risk (brand keyword, suspicious TLD) | | | | | |
-| 18 | `hxxps://bofa-online-banking-auth[.]info/login` | High risk (brand mimicry, suspicious TLD) | | | | | |
+| 16 | `hxxp://apple-id-verification-security[.]top/login` | `lexical.https_scheme` (info, 0 pts), `lexical.suspicious_keywords` (medium, 5 pts) + ML score (max 30 pts; `.top` TLD effects come only from ML). No suspicious-TLD heuristic; Low to Medium risk unless PhishTank matches (High). | | | | | |
+| 17 | `hxxps://netflix-account-billing-update[.]club/signin` | `lexical.suspicious_keywords` (medium, 5 pts) + ML score (max 30 pts; `.club` TLD effects come only from ML). No suspicious-TLD heuristic; Low to Medium risk unless PhishTank matches (High). | | | | | |
+| 18 | `hxxps://bofa-online-banking-auth[.]info/login` | `lexical.suspicious_keywords` (medium, 5 pts) + ML score (max 30 pts; `.info` TLD effects come only from ML). No suspicious-TLD heuristic; Low to Medium risk unless PhishTank matches (High). | | | | | |
 
 ---
 
@@ -83,10 +83,10 @@ Malware distribution URLs (intelligence reported strictly as malware, never as p
 
 | # | Defanged URL | Expected Result | Actual Level | Actual Score | Intel Result | ML Result | Notes |
 | :-: | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| 19 | `hxxp://185[.]220[.]101[.]5/malware[.]exe` | High risk (IP host + executable path; URLhaus match if active) | | | | | |
-| 20 | `hxxps://hostile-payload-dist[.]biz/dropper[.]bin` | High/Medium risk (binary extension heuristic) | | | | | |
-| 21 | `hxxp://malicious-loader-c2[.]cc/payload[.]dll` | High/Medium risk (suspicious TLD, executable path) | | | | | |
-| 22 | `hxxps://infected-document-host[.]site/invoice[.]iso` | High/Medium risk (suspicious container extension) | | | | | |
+| 19 | `hxxp://185[.]220[.]101[.]5/malware[.]exe` | `lexical.ip_host` (medium, 5 pts) + `lexical.https_scheme` (info, 0 pts); ML not applicable for IP hosts; no extension check. Low observed risk (5 pts) unless URLhaus matches (High, ≥ 90, malware). | | | | | |
+| 20 | `hxxps://hostile-payload-dist[.]biz/dropper[.]bin` | No extension or suspicious-TLD heuristic; `.biz` TLD effects come only from ML score (max 30 pts). Low to Medium risk; only a URLhaus match would make it High (malware). | | | | | |
+| 21 | `hxxp://malicious-loader-c2[.]cc/payload[.]dll` | `lexical.https_scheme` (info, 0 pts); no extension or suspicious-TLD heuristic; `.cc` TLD effects come only from ML score (max 30 pts). Low to Medium risk; only a URLhaus match would make it High (malware). | | | | | |
+| 22 | `hxxps://infected-document-host[.]site/invoice[.]iso` | No extension or suspicious-TLD heuristic; `.site` TLD effects come only from ML score (max 30 pts). Low to Medium risk; only a URLhaus match would make it High (malware). | | | | | |
 
 ---
 
@@ -111,7 +111,7 @@ Resilience and fault-tolerance scenarios.
 | :-: | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | 27 | **Network Off / Timeout**<br>`hxxps://network-off-test[.]com/login` | HTTP 200, Inconclusive/Sensible level, intel Unavailable | | | | | Disconnect network or set `EXTERNAL_TIMEOUT_SECONDS=0` |
 | 28 | **Missing URLhaus Key**<br>`hxxps://missing-key-test[.]com/path` | HTTP 200, URLhaus marked "Not configured" | | | | | Set `URLHAUS_AUTH_KEY=""` in `.env` |
-| 29 | **ML Model Missing**<br>`hxxps://missing-model-test[.]org/auth` | HTTP 200, ML marked "Unavailable", analysis saves | | | | | Temporarily rename `ml/artifacts/model-v1.joblib` |
+| 29 | **ML Model Missing**<br>`hxxps://missing-model-test[.]org/auth` | HTTP 200, ML marked "Unavailable", analysis saves | | | | | Temporarily rename `ml/artifacts/model-v2.joblib` |
 | 30 | **All Feeds & ML Down**<br>`hxxps://all-down-test[.]net/verify` | HTTP 200, no 500 error, assessment renders cleanly | | | | | Combine network failure and missing model file |
 
 ---
@@ -123,10 +123,13 @@ Manual verification cases with `ENABLE_REDIRECT_CHECK=True` in `.env`. Leave bla
 | # | Scenario / Defanged URL | Expected Result | Actual Level | Actual Score | Intel Result | ML Result | Notes |
 | :-: | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | 31 | **Flag Off (Default)**<br>`hxxps://www[.]google[.]com/` | No `redirect.*` findings; submit notice hidden | | | | | Verify `ENABLE_REDIRECT_CHECK=False` |
-| 32 | **Single-Host No Redirect**<br>`hxxps://example[.]com/` | `redirect.chain` clear (`info`, 0 pts), 0 hops | | | | | Verify submit notice visible when flag on |
+| 32 | **Single-Host No Redirect**<br>`hxxps://example[.]com/` | `redirect.chain` clear (`info`, 0 pts), 0 hops | Low observed risk | 0 | No matches | Not phishing-like (0.2442) | 18-Dec-2026 (model v2): redirect clear, 0 hops. |
 | 33 | **Cross-Domain Redirect**<br>`hxxp://bit[.]ly/...` (or shortener) | `redirect.chain` flagged (`low`), hops shown defanged | | | | | Verify hops are plain text, no `<a href>` |
-| 34 | **Blocked Private/Loopback Target**<br>`hxxp://127[.]0[.]0[.]1/login` | `redirect.blocked` flagged (`medium`), not fetched | | | | | Verify SSRF guard blocks before network |
-| 35 | **Blocked `localhost` Target**<br>`hxxp://localhost/admin` | `redirect.blocked` flagged (`medium`), not fetched | | | | | Verify `localhost` blocked |
+| 34 | **Blocked Private/Loopback Target**<br>`hxxp://127[.]0[.]0[.]1/login` | `redirect.blocked` status `not_run` (0 pts), not fetched; ML not applicable for IP hosts; Low observed risk (later-hop redirects into non-public addresses stay flagged `medium`, covered by automated tests) | Low observed risk | 5 | No matches | Not applicable (IP host) | 18-Dec-2026 (model v2): lexical.ip_host (5 pts); redirect skipped. |
+| 35 | **Blocked `localhost` Target**<br>`hxxp://localhost/admin` | `redirect.blocked` status `not_run` (0 pts), not fetched; Low observed risk (later-hop redirects into non-public addresses stay flagged `medium`, covered by automated tests) | | | | | Verify `localhost` blocked |
+| 36 | **Blocked Private IPv4 Target**<br>`hxxp://192[.]168[.]1[.]1/` | `redirect.blocked` status `not_run` (0 pts), not fetched; ML not applicable for IP hosts; Low observed risk | Low observed risk | 5 | No matches | Not applicable (IP host) | 18-Dec-2026 (model v2): lexical.ip_host (5 pts); redirect skipped. |
+| 37 | **Same-Domain HTTP→HTTPS Redirect**<br>`hxxp://github[.]com/` | `redirect.chain` clear (`info`, 0 pts), same-domain 1 hop `http -> https` (301) | Low observed risk | 0 | No matches | Not phishing-like (0.4208) | 18-Dec-2026 (model v2): same-domain 1 hop http -> https (301). |
+| 38 | **Same-Domain HTTP→HTTPS Redirect (Popular Domain)**<br>`hxxp://google[.]com/` | `redirect.chain` clear (`info`, 0 pts), same-domain 1 hop (301); ML false-positive points | Low observed risk | 12 | No matches | Phishing-like (0.8637, 12 pts) | 18-Dec-2026 (model v2): ML 12 pts; same-domain 1 hop (301). |
 
 ---
 
@@ -140,5 +143,5 @@ Manual verification cases with `ENABLE_REDIRECT_CHECK=True` in `.env`. Leave bla
 | 4. URLhaus Malware URLs | 4 | 0 | 4 | — | — |
 | 5. Unseen URLs | 4 | 0 | 4 | — | — |
 | 6. Service-Failure Cases | 4 | 0 | 4 | — | — |
-| 7. Controlled Redirect Checker | 5 | 0 | 5 | — | — |
-| **Total** | **35** | **7** | **28** | | |
+| 7. Controlled Redirect Checker | 8 | 5 | 3 | Manual verification | 18-Dec-2026 |
+| **Total** | **38** | **12** | **26** | | |
