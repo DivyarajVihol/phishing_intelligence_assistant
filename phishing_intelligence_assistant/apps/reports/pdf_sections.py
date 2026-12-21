@@ -5,7 +5,7 @@ from xml.sax.saxutils import escape
 
 from reportlab.lib import colors
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
-from reportlab.platypus import Paragraph, Spacer, Table, TableStyle
+from reportlab.platypus import Paragraph, Table, TableStyle
 
 from apps.analysis.templatetags.dates import fmt_datetime
 
@@ -38,10 +38,7 @@ def _format_intel_row(lk: dict[str, Any]) -> list[str]:
     raw_status = lk.get("status", "")
     status_label = _INTEL_STATUS_LABELS.get(raw_status, "Not configured")
     rec_id = str(lk.get("source_record_id") or "").strip()
-    if rec_id and raw_status == "no_match":
-        rec_display = f"{rec_id} (Reported to this source but not confirmed as phishing)"
-    else:
-        rec_display = rec_id or "-"
+    rec_display = f"{rec_id} (Reported to this source but not confirmed as phishing)" if (rec_id and raw_status == "no_match") else (rec_id or "-")
     return [str(lk.get("source_name", "")), status_label, rec_display, fmt_datetime(lk.get("queried_at"))]
 
 
@@ -166,11 +163,7 @@ def build_intel_and_ml_sections(report: dict[str, Any], styles: dict[str, Paragr
     story.append(Paragraph("ML Prediction", styles["h2"]))
     ml = report.get("ml_prediction")
     if ml:
-        story.append(Paragraph(
-            f"Model: {esc(ml['model_name'])} ({esc(ml['model_version'])}) | Label: {esc(ml['label'])} | "
-            f"Model score: {esc(ml['score'])} | Threshold: {esc(ml['threshold'])}",
-            styles["body"],
-        ))
+        story.append(Paragraph(f"Model: {esc(ml['model_name'])} ({esc(ml['model_version'])}) | Label: {esc(ml['label'])} | Model score: {esc(ml['score'])} | Threshold: {esc(ml['threshold'])}", styles["body"]))
     elif (report.get("parsed_components") or {}).get("is_ip_host"):
         story.append(Paragraph("ML is not applicable to IP-address hosts (the model was trained on domain names).", styles["body"]))
     else:

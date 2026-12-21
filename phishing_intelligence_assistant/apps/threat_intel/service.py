@@ -58,61 +58,34 @@ def query_sources(parsed: ParsedURL, settings: Any) -> list[ThreatLookup]:
     ]
 
 
+def _lookup_to_finding(lk: ThreatLookup) -> Finding:
+    """Map a single ThreatLookup to its analytical Finding."""
+    check_name = f"intel.{lk.source}"
+    if lk.status == "match":
+        return Finding(
+            check_name=check_name, category="intel", status="flagged", severity="high",
+            explanation=f"URL matched entry in {lk.source} threat intelligence lookup.",
+            evidence={"record_id": lk.record_id, "detail": lk.detail}, source=lk.source, checked_at=lk.queried_at,
+        )
+    if lk.status == "no_match":
+        return Finding(
+            check_name=check_name, category="intel", status="clear", severity="info",
+            explanation="No match found in this source at the time of lookup.",
+            evidence={"record_id": lk.record_id, "detail": lk.detail}, source=lk.source, checked_at=lk.queried_at,
+        )
+    if lk.status == "unavailable":
+        return Finding(
+            check_name=check_name, category="intel", status="unavailable", severity="info",
+            explanation=f"{lk.source} threat intelligence lookup was unavailable.",
+            evidence={"error": lk.error}, source=lk.source, checked_at=lk.queried_at,
+        )
+    return Finding(
+        check_name=check_name, category="intel", status="not_run", severity="info",
+        explanation=f"{lk.source} source is not configured or disabled.",
+        evidence={}, source=lk.source, checked_at=lk.queried_at,
+    )
+
+
 def to_findings(lookups: list[ThreatLookup]) -> list[Finding]:
     """Convert threat lookups to analytical findings."""
-    findings: list[Finding] = []
-    for lk in lookups:
-        check_name = f"intel.{lk.source}"
-        if lk.status == "match":
-            findings.append(
-                Finding(
-                    check_name=check_name,
-                    category="intel",
-                    status="flagged",
-                    severity="high",
-                    explanation=f"URL matched entry in {lk.source} threat intelligence lookup.",
-                    evidence={"record_id": lk.record_id, "detail": lk.detail},
-                    source=lk.source,
-                    checked_at=lk.queried_at,
-                )
-            )
-        elif lk.status == "no_match":
-            findings.append(
-                Finding(
-                    check_name=check_name,
-                    category="intel",
-                    status="clear",
-                    severity="info",
-                    explanation="No match found in this source at the time of lookup.",
-                    evidence={"record_id": lk.record_id, "detail": lk.detail},
-                    source=lk.source,
-                    checked_at=lk.queried_at,
-                )
-            )
-        elif lk.status == "unavailable":
-            findings.append(
-                Finding(
-                    check_name=check_name,
-                    category="intel",
-                    status="unavailable",
-                    severity="info",
-                    explanation=f"{lk.source} threat intelligence lookup was unavailable.",
-                    evidence={"error": lk.error},
-                    source=lk.source,
-                    checked_at=lk.queried_at,
-                )
-            )
-        else:
-            findings.append(
-                Finding(
-                    check_name=check_name,
-                    category="intel",
-                    status="not_run",
-                    severity="info",
-                    explanation=f"{lk.source} source is not configured or disabled.",
-                    evidence={},
-                    source=lk.source,
-                    checked_at=lk.queried_at,
-                )
-            )
-    return findings
+    return [_lookup_to_finding(lk) for lk in lookups]

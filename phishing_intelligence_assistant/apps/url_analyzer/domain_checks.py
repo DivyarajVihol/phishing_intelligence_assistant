@@ -101,6 +101,21 @@ def _extract_registration_date(data: dict[str, Any]) -> Optional[datetime]:
     return None
 
 
+def _rdap_age_finding(age_days: int) -> Finding:
+    """Build a clear or flagged RDAP domain-age Finding from age in days."""
+    if age_days >= 90:
+        return Finding(
+            check_name="rdap.domain_age", category="enrichment", status="clear", severity="info",
+            explanation=f"Domain age is {age_days} days.", evidence={"age_days": age_days}, source="rdap",
+        )
+    sev = "high" if age_days < 7 else ("medium" if age_days < 30 else "low")
+    return Finding(
+        check_name="rdap.domain_age", category="enrichment", status="flagged", severity=sev,
+        explanation=f"Domain was registered {age_days} days ago. Newly registered domains can be risky, though this is a warning, not proof.",
+        evidence={"age_days": age_days}, source="rdap",
+    )
+
+
 def check_rdap(parsed: ParsedURL, timeout: float = 5.0) -> list[Finding]:
     """Query rdap.org for domain registration age on the validated registered domain."""
     if not _is_valid_domain(parsed):
@@ -114,22 +129,7 @@ def check_rdap(parsed: ParsedURL, timeout: float = 5.0) -> list[Finding]:
         if created.tzinfo is None:
             created = created.replace(tzinfo=timezone.utc)
         age_days = max(0, (datetime.now(timezone.utc) - created).days)
-        if age_days < 7:
-            sev = "high"
-        elif age_days < 30:
-            sev = "medium"
-        elif age_days < 90:
-            sev = "low"
-        else:
-            return [Finding(
-                check_name="rdap.domain_age", category="enrichment", status="clear", severity="info",
-                explanation=f"Domain age is {age_days} days.", evidence={"age_days": age_days}, source="rdap",
-            )]
-        return [Finding(
-            check_name="rdap.domain_age", category="enrichment", status="flagged", severity=sev,
-            explanation=f"Domain was registered {age_days} days ago. Newly registered domains can be risky, though this is a warning, not proof.",
-            evidence={"age_days": age_days}, source="rdap",
-        )]
+        return [_rdap_age_finding(age_days)]
     except Exception as exc:
         logger.warning("RDAP lookup failed for %s: %s", domain, exc)
         return _unavailable("rdap.domain_age", "rdap", "RDAP domain age lookup was unavailable.")

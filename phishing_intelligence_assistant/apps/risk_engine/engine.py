@@ -71,89 +71,71 @@ def _calculate_finding_points(finding: Finding, group: str) -> float:
 
 
 def _determine_level_and_score(
-    findings: list[Finding],
-    raw_score: float,
-    has_flagged_intel: bool,
-    checks_completed: int,
-    checks_total: int,
+    findings: list[Finding], raw_score: float, has_flagged_intel: bool, checks_completed: int, checks_total: int,
 ) -> tuple[str, Optional[int]]:
     """Determine assessment level and final score following the 4-step hierarchy."""
     base_score = min(round(raw_score), rules.MAX_SCORE)
-
     if has_flagged_intel:
         return rules.LEVEL_HIGH, max(base_score, rules.INTEL_OVERRIDE_MIN_SCORE)
-
     if checks_total == 0 or checks_completed < (checks_total * rules.MIN_COVERAGE_RATIO):
         return rules.LEVEL_INCONCLUSIVE, None
-
     if base_score >= rules.BAND_HIGH_MIN:
         level = rules.LEVEL_HIGH
     elif base_score >= rules.BAND_MEDIUM_MIN:
         level = rules.LEVEL_MEDIUM
     else:
         level = rules.LEVEL_LOW_OBSERVED
-
-    if level == rules.LEVEL_LOW_OBSERVED:
-        has_unavail_intel_or_ml = any(
-            f.status == "unavailable" and _resolve_group(f) in (rules.GROUP_INTEL, rules.GROUP_ML)
-            for f in findings
-        )
-        if has_unavail_intel_or_ml:
-            return rules.LEVEL_INCONCLUSIVE, base_score
-
+    if level == rules.LEVEL_LOW_OBSERVED and any(
+        f.status == "unavailable" and _resolve_group(f) in (rules.GROUP_INTEL, rules.GROUP_ML) for f in findings
+    ):
+        return rules.LEVEL_INCONCLUSIVE, base_score
     return level, base_score
 
 
+def _inconclusive_summary_and_reasons(
+    score: Optional[int], findings: list[Finding], checks_completed: int, checks_total: int,
+) -> tuple[str, list[str]]:
+    """Build summary and extra reasons for an inconclusive assessment."""
+    if score is None:
+        return (
+            f"{rules.WORDING_INCONCLUSIVE}: Insufficient check coverage ({checks_completed} of {checks_total} completed).",
+            [f"Check coverage is below half of total checks ({checks_completed}/{checks_total})."],
+        )
+    summary = f"{rules.WORDING_INCONCLUSIVE}: Intelligence or ML checks unavailable (score {score}/100)."
+    extra = [
+        f"{f.check_name} check unavailable: {f.explanation or 'Service did not respond'}"
+        for f in findings if f.status == "unavailable" and _resolve_group(f) in (rules.GROUP_INTEL, rules.GROUP_ML)
+    ]
+    return summary, extra
+
+
 def _build_summary_and_reasons(
-    level: str,
-    score: Optional[int],
-    findings: list[Finding],
-    checks_completed: int,
-    checks_total: int,
+    level: str, score: Optional[int], findings: list[Finding], checks_completed: int, checks_total: int,
 ) -> tuple[str, list[str]]:
     """Generate concise human-readable summary and reasons without banned words."""
     reasons: list[str] = [f.explanation for f in findings if f.status == "flagged" and f.explanation]
-    has_flagged = any(f.status == "flagged" for f in findings)
-
     if level == rules.LEVEL_HIGH:
-        summary = f"{rules.WORDING_HIGH_RISK}: Suspicious indicators identified (score {score}/100)."
-    elif level == rules.LEVEL_MEDIUM:
-        summary = f"{rules.WORDING_MEDIUM_RISK}: Suspicious indicators identified (score {score}/100)."
-    elif level == rules.LEVEL_LOW_OBSERVED:
-        if has_flagged:
-            summary = (
-                f"{rules.WORDING_LOW_OBSERVED_RISK}: some indicators were noted, "
-                f"but the combined score is low (score {score}/100)."
-            )
-        else:
-            summary = (
-                f"{rules.WORDING_LOW_OBSERVED_RISK}: No suspicious indicators identified "
-                f"in completed checks (score {score}/100)."
-            )
-            reasons.append("No suspicious indicators identified across completed checks.")
-    elif score is None:
-        summary = f"{rules.WORDING_INCONCLUSIVE}: Insufficient check coverage ({checks_completed} of {checks_total} completed)."
-        reasons.append(f"Check coverage is below half of total checks ({checks_completed}/{checks_total}).")
-    else:
-        summary = f"{rules.WORDING_INCONCLUSIVE}: Intelligence or ML checks unavailable (score {score}/100)."
-        reasons.extend(
-            f"{f.check_name} check unavailable: {f.explanation or 'Service did not respond'}"
-            for f in findings
-            if f.status == "unavailable" and _resolve_group(f) in (rules.GROUP_INTEL, rules.GROUP_ML)
-        )
-
-    return summary, reasons
+        return f"{rules.WORDING_HIGH_RISK}: Suspicious indicators identified (score {score}/100).", reasons
+    if level == rules.LEVEL_MEDIUM:
+        return f"{rules.WORDING_MEDIUM_RISK}: Suspicious indicators identified (score {score}/100).", reasons
+    if level == rules.LEVEL_LOW_OBSERVED:
+        if any(f.status == "flagged" for f in findings):
+            return f"{rules.WORDING_LOW_OBSERVED_RISK}: some indicators were noted, but the combined score is low (score {score}/100).", reasons
+        reasons.append("No suspicious indicators identified across completed checks.")
+        return f"{rules.WORDING_LOW_OBSERVED_RISK}: No suspicious indicators identified in completed checks (score {score}/100).", reasons
+    summary, extra = _inconclusive_summary_and_reasons(score, findings, checks_completed, checks_total)
+    return summary, reasons + extra
 
 
-def assess(findings: list[Finding]) -> Assessment:
-    """Assess analytical findings and compute risk score, coverage, breakdown, and level."""
-    group_points: dict[str, float] = {
-        rules.GROUP_OBFUSCATION_BRAND: float(rules.MIN_SCORE),
-        rules.GROUP_LEXICAL: float(rules.MIN_SCORE),
-        rules.GROUP_ML: float(rules.MIN_SCORE),
-        rules.GROUP_DNS_RDAP_REDIRECT: float(rules.MIN_SCORE),
+def _accumulate_capped_groups(findings: list[Finding]) -> tuple[bool, dict[str, float]]:
+    """Sum finding points per group and apply group caps."""
+    caps = {
+        rules.GROUP_OBFUSCATION_BRAND: float(rules.OBFUSCATION_BRAND_CAP),
+        rules.GROUP_LEXICAL: float(rules.LEXICAL_CAP),
+        rules.GROUP_ML: float(rules.ML_CAP),
+        rules.GROUP_DNS_RDAP_REDIRECT: float(rules.DNS_RDAP_REDIRECT_CAP),
     }
-
+    group_points = {g: float(rules.MIN_SCORE) for g in caps}
     has_flagged_intel = False
     for f in findings:
         group = _resolve_group(f)
@@ -161,37 +143,23 @@ def assess(findings: list[Finding]) -> Assessment:
             has_flagged_intel = True
         elif group in group_points:
             group_points[group] += _calculate_finding_points(f, group)
+    return has_flagged_intel, {g: min(group_points[g], caps[g]) for g in caps}
 
-    capped_obf_brand = min(group_points[rules.GROUP_OBFUSCATION_BRAND], float(rules.OBFUSCATION_BRAND_CAP))
-    capped_lexical = min(group_points[rules.GROUP_LEXICAL], float(rules.LEXICAL_CAP))
-    capped_ml = min(group_points[rules.GROUP_ML], float(rules.ML_CAP))
-    capped_dns = min(group_points[rules.GROUP_DNS_RDAP_REDIRECT], float(rules.DNS_RDAP_REDIRECT_CAP))
 
-    raw_score = capped_obf_brand + capped_lexical + capped_ml + capped_dns
+def assess(findings: list[Finding]) -> Assessment:
+    """Assess analytical findings and compute risk score, coverage, breakdown, and level."""
+    has_flagged_intel, capped = _accumulate_capped_groups(findings)
+    raw_score = sum(capped.values())
     checks_total = len([f for f in findings if f.status != "not_run"])
     checks_completed = len([f for f in findings if f.status in ("flagged", "clear")])
-
     level, score = _determine_level_and_score(
         findings, raw_score, has_flagged_intel, checks_completed, checks_total
     )
-
-    breakdown = [
-        (rules.GROUP_OBFUSCATION_BRAND, int(round(capped_obf_brand))),
-        (rules.GROUP_LEXICAL, int(round(capped_lexical))),
-        (rules.GROUP_ML, int(round(capped_ml))),
-        (rules.GROUP_DNS_RDAP_REDIRECT, int(round(capped_dns))),
-    ]
-
+    breakdown = [(g, int(round(pts))) for g, pts in capped.items()]
     summary, reasons = _build_summary_and_reasons(
         level, score, findings, checks_completed, checks_total
     )
-
     return Assessment(
-        level=level,
-        score=score,
-        checks_completed=checks_completed,
-        checks_total=checks_total,
-        breakdown=breakdown,
-        summary=summary,
-        reasons=reasons,
+        level=level, score=score, checks_completed=checks_completed, checks_total=checks_total,
+        breakdown=breakdown, summary=summary, reasons=reasons,
     )

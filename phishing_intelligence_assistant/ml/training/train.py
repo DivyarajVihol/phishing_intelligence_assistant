@@ -43,15 +43,12 @@ def extract_domain_features_matrix(domains: list[str]) -> list[list[float]]:
 
 def load_dataset(filepath: Path) -> tuple[dict[str, tuple[list[str], list[int]]], list[str], dict[str, Any], dict[str, int]]:
     """Load dataset splits, source breakdown, CSV SHA-256 hash, and prep stats."""
-    splits: dict[str, tuple[list[str], list[int]]] = {
-        "train": ([], []), "validation": ([], []), "test": ([], []), "recent_test": ([], []),
-    }
+    splits: dict[str, tuple[list[str], list[int]]] = {"train": ([], []), "validation": ([], []), "test": ([], []), "recent_test": ([], [])}
     test_sources: list[str] = []
     classes: Counter[int] = Counter()
     src_lbl_spl: Counter[tuple[str, int, str]] = Counter()
     content = filepath.read_text(encoding="utf-8")
     csv_hash = hashlib.sha256(content.encode("utf-8")).hexdigest()
-
     for row in csv.DictReader(content.splitlines()):
         s, lbl, src = row["split"], int(row["label"]), row.get("source", "unknown")
         if s in splits:
@@ -61,15 +58,13 @@ def load_dataset(filepath: Path) -> tuple[dict[str, tuple[list[str], list[int]]]
             src_lbl_spl[(src, lbl, s)] += 1
             if s == "test":
                 test_sources.append(src)
-
     stats_file = filepath.parent / "prep_stats.json"
     prep_stats = json.loads(stats_file.read_text(encoding="utf-8")) if stats_file.is_file() else {}
     summary = {
         "total_rows": sum(len(v[0]) for v in splits.values()),
         "rows_per_split": {k: len(v[0]) for k, v in splits.items()},
         "rows_per_class": {"benign": classes[0], "phishing": classes[1]},
-        "dataset_csv_sha256": csv_hash,
-        "counts_by_source_label_split": dict(src_lbl_spl),
+        "dataset_csv_sha256": csv_hash, "counts_by_source_label_split": dict(src_lbl_spl),
     }
     return splits, test_sources, summary, prep_stats
 
@@ -148,6 +143,22 @@ def _eval_options(
     return options
 
 
+def _build_v2_metadata(
+    chosen_name: str, thresh: float, summary: dict[str, Any],
+    v_m: dict[str, Any], t_m: dict[str, Any], r_m: dict[str, Any],
+) -> dict[str, Any]:
+    """Assemble v2 model metadata dictionary for model-v2.json."""
+    return {
+        "model_name": chosen_name, "version": "v2",
+        "trained_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        "python_version": sys.version, "sklearn_version": sklearn.__version__, "numpy_version": np.__version__,
+        "DOMAIN_FEATURE_NAMES": DOMAIN_FEATURE_NAMES, "threshold": thresh,
+        "input_type": "list of registered-domain strings",
+        "dataset_summary": {k: v for k, v in summary.items() if k != "counts_by_source_label_split"},
+        "metrics": {"validation": v_m, "test": t_m, "recent_test": r_m},
+    }
+
+
 def train_pipeline(dataset_csv: Path, artifacts_dir: Path, v1_artifacts_dir: Optional[Path] = None) -> tuple[str, float]:
     """Execute end-to-end v2 model training, precision-threshold tuning, and evaluation."""
     splits, test_sources, summary, prep_stats = load_dataset(dataset_csv)
@@ -155,26 +166,15 @@ def train_pipeline(dataset_csv: Path, artifacts_dir: Path, v1_artifacts_dir: Opt
     val_s, t_s = all_val[chosen_name]["scores"], chosen_pipe.predict_proba(splits["test"][0])[:, 1]
     r_x, r_y = splits["recent_test"]
     r_s = chosen_pipe.predict_proba(r_x)[:, 1] if r_x else []
-
     thresh, reached = find_precision_threshold(splits["validation"][1], val_s, TARGET_PRECISION)
-    v_m = compute_metrics(splits["validation"][1], val_s, thresh)
-    t_m = compute_metrics(splits["test"][1], t_s, thresh)
+    v_m, t_m = compute_metrics(splits["validation"][1], val_s, thresh), compute_metrics(splits["test"][1], t_s, thresh)
     r_m = compute_metrics(r_y, r_s, thresh) if r_x else {"accuracy": 0.0, "precision": 0.0, "recall": 0.0, "f1": 0.0, "pr_auc": 0.0, "roc_auc": 0.0, "confusion_matrix": [[0, 0], [0, 0]]}
-
     v1_model, v1_meta = _load_v1_safe(v1_artifacts_dir or artifacts_dir)
     v1_thresh = float(v1_meta.get("threshold", 0.5))
     v1_rec = compute_metrics(r_y, v1_model.predict_proba(r_x)[:, list(v1_model.classes_).index(1)], v1_thresh)["recall"] if (v1_model is not None and r_x) else None
     v2_sanity = compute_sanity_rows(chosen_pipe, thresh)
     options = _eval_options(splits["validation"][1], val_s, splits["test"][1], t_s, r_y, r_s, [r["score"] for r in v2_sanity])
-
-    json_summary = {k: v for k, v in summary.items() if k != "counts_by_source_label_split"}
-    json_data = {
-        "model_name": chosen_name, "version": "v2", "trained_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
-        "python_version": sys.version, "sklearn_version": sklearn.__version__, "numpy_version": np.__version__,
-        "DOMAIN_FEATURE_NAMES": DOMAIN_FEATURE_NAMES, "threshold": thresh,
-        "input_type": "list of registered-domain strings", "dataset_summary": json_summary,
-        "metrics": {"validation": v_m, "test": t_m, "recent_test": r_m},
-    }
+    json_data = _build_v2_metadata(chosen_name, thresh, summary, v_m, t_m, r_m)
     pos_ng, neg_ng = get_top_ngrams(chosen_pipe) if chosen_name == "logistic_regression" else ([], [])
     md = build_evaluation_markdown(
         chosen_name, thresh, reached, all_val, v_m, t_m, r_m, v1_rec, options,

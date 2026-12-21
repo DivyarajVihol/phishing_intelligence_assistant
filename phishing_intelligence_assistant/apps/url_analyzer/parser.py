@@ -110,18 +110,8 @@ def parse_url(raw: str, max_len: int = DEFAULT_MAX_URL_LENGTH) -> ParsedURL:
     )
 
     return ParsedURL(
-        original=raw,
-        normalized=normalized,
-        scheme=scheme,
-        scheme_assumed=scheme_assumed,
-        hostname=hostname,
-        subdomain=subdomain,
-        registered_domain=reg_domain,
-        suffix=suffix,
-        port=parsed.port,
-        userinfo=userinfo,
-        path=parsed.path,
-        query=parsed.query,
-        fragment=parsed.fragment,
-        is_ip_host=is_ip,
+        original=raw, normalized=normalized, scheme=scheme, scheme_assumed=scheme_assumed,
+        hostname=hostname, subdomain=subdomain, registered_domain=reg_domain, suffix=suffix,
+        port=parsed.port, userinfo=userinfo, path=parsed.path, query=parsed.query,
+        fragment=parsed.fragment, is_ip_host=is_ip,
     )
