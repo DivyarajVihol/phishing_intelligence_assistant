@@ -129,20 +129,20 @@ class TestHistoryViewAndFilters(TestCase):
         self.assertEqual(len(response.context["items"]), 1)
         self.assertEqual(response.context["items"][0]["id"], inv_today.id)
 
-    def test_filter_by_risk_level(self) -> None:
-        """Assert risk level filter restricts records to the selected level."""
+    def test_filter_by_verdict(self) -> None:
+        """Assert verdict filter restricts records to the selected verdict."""
         inv_high = self._create_investigation(url="https://high.com", level="high", score=90)
         self._create_investigation(url="https://med.com", level="medium", score=40)
-        self._create_investigation(url="https://low.com", level="low_observed", score=10)
+        self._create_investigation(url="https://low.com", level="low_observed", score=0)
         self._create_investigation(url="https://inconc.com", level="inconclusive", score=None)
 
-        resp = self.client.get("/history/", {"risk_level": "high"})
+        resp = self.client.get("/history/", {"verdict": "investigate"})
         self.assertEqual(len(resp.context["items"]), 1)
         self.assertEqual(resp.context["items"][0]["id"], inv_high.id)
 
-        resp_inconc = self.client.get("/history/", {"risk_level": "inconclusive"})
+        resp_inconc = self.client.get("/history/", {"verdict": "inconclusive"})
         self.assertEqual(len(resp_inconc.context["items"]), 1)
-        self.assertEqual(resp_inconc.context["items"][0]["level_label"], "Inconclusive")
+        self.assertEqual(resp_inconc.context["items"][0]["verdict"].label, "Inconclusive")
 
     def test_filter_by_phishtank_match(self) -> None:
         """Assert phishtank filter isolates records with PhishTank match."""
@@ -197,32 +197,32 @@ class TestHistoryViewAndFilters(TestCase):
         self.assertEqual(resp_benign.context["items"][0]["id"], inv_benign.id)
 
     def test_pagination_gives_25_per_page_and_keeps_filters(self) -> None:
-        """Assert pagination yields 25 items per page and page links preserve filter params."""
+        """Assert pagination yields 25 items per page and page links preserve verdict filter."""
         for i in range(30):
             self._create_investigation(url=f"https://example{i}.org", level="high", score=80)
+        self._create_investigation(url="https://other.org", level="low_observed", score=0)
 
         # Page 1
-        resp_p1 = self.client.get("/history/", {"risk_level": "high"})
+        resp_p1 = self.client.get("/history/", {"verdict": "investigate"})
         self.assertEqual(resp_p1.status_code, 200)
         self.assertEqual(len(resp_p1.context["items"]), 25)
         self.assertEqual(resp_p1.context["page_obj"].paginator.count, 30)
         self.assertEqual(resp_p1.context["page_obj"].paginator.num_pages, 2)
 
-        # Check next page link in HTML retains risk_level=high
         html_p1 = resp_p1.content.decode()
         self.assertIn("page=2", html_p1)
-        self.assertIn("risk_level=high", html_p1)
+        self.assertIn("verdict=investigate", html_p1)
 
         # Page 2
-        resp_p2 = self.client.get("/history/", {"risk_level": "high", "page": "2"})
+        resp_p2 = self.client.get("/history/", {"verdict": "investigate", "page": "2"})
         self.assertEqual(resp_p2.status_code, 200)
         self.assertEqual(len(resp_p2.context["items"]), 5)
         html_p2 = resp_p2.content.decode()
         self.assertIn("page=1", html_p2)
-        self.assertIn("risk_level=high", html_p2)
+        self.assertIn("verdict=investigate", html_p2)
 
-    def test_table_columns_and_inconclusive_score_blank(self) -> None:
-        """Assert table renders all columns, Inconclusive score is blank, and View details uses reverse."""
+    def test_table_columns_and_no_score_or_risk_band(self) -> None:
+        """Assert table renders Verdict tags, no Score column, and no High/Medium/Low risk text."""
         inv = self._create_investigation(
             url="https://inconc-test.com",
             level="inconclusive",
@@ -234,16 +234,16 @@ class TestHistoryViewAndFilters(TestCase):
         self.assertEqual(response.status_code, 200)
         html = response.content.decode()
 
-        self.assertIn("Inconclusive", html)
+        self.assertIn("? inconclusive", html)
         self.assertIn("PhishTank", html)
         self.assertIn("Phishing-like", html)
         self.assertIn(f"/result/{inv.id}/", html)
         self.assertIn("View details", html)
-
-        # Inconclusive score must be blank (not displaying 45)
-        item = response.context["items"][0]
-        self.assertFalse(item["show_score"])
-        self.assertIsNone(item["score"])
+        self.assertNotIn("<th>Score</th>", html)
+        self.assertNotIn("Risk Level", html)
+        self.assertNotIn("High risk", html)
+        self.assertNotIn("Medium risk", html)
+        self.assertNotIn("Low observed risk", html)
 
     def test_no_open_check_at_every_risk_level(self) -> None:
         """Assert NEVER-OPEN rule: raw URL never appears, no href points to submitted URL, defanged in <code>."""

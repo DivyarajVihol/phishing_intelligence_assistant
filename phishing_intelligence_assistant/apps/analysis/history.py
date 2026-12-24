@@ -96,10 +96,9 @@ def filter_by_ml_result(
 def apply_history_filters(
     qs: QuerySet[Investigation], filters: dict[str, Any]
 ) -> QuerySet[Investigation]:
-    """Apply all active filters to the investigation queryset."""
+    """Apply all SQL-level filters to the investigation queryset."""
     qs = filter_by_search(qs, filters.get("q") or "")
     qs = filter_by_date_range(qs, filters.get("date_from"), filters.get("date_to"))
-    qs = filter_by_risk_level(qs, filters.get("risk_level") or "")
     qs = filter_by_phishtank(qs, filters.get("phishtank") or "")
     qs = filter_by_urlhaus(qs, filters.get("urlhaus") or "")
     qs = filter_by_status(qs, filters.get("status") or "")

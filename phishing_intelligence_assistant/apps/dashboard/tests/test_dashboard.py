@@ -191,12 +191,14 @@ class TestDashboardMetricsAndSecurity(TestCase):
         # 1. Total analyses
         self.assertEqual(metrics["total_analyses"], 4)
 
-        # 2. Risk distribution
-        risk_map = {item["key"]: item["count"] for item in metrics["risk_distribution"]}
-        self.assertEqual(risk_map["high"], 1)
-        self.assertEqual(risk_map["medium"], 1)
-        self.assertEqual(risk_map["low_observed"], 1)
-        self.assertEqual(risk_map["inconclusive"], 1)
+        # 2. Verdict distribution (all 5 verdicts, even when zero)
+        verdict_map = {item["key"]: item["count"] for item in metrics["verdict_distribution"]}
+        self.assertEqual(len(metrics["verdict_distribution"]), 5)
+        self.assertEqual(verdict_map["investigate"], 1)
+        self.assertEqual(verdict_map["closer_look"], 1)
+        self.assertEqual(verdict_map["quick_look"], 0)
+        self.assertEqual(verdict_map["no_indicators"], 0)
+        self.assertEqual(verdict_map["inconclusive"], 2)
 
         # 3. PhishTank and URLhaus counted separately
         self.assertEqual(metrics["threat_intel"]["phishtank"]["count"], 1)
@@ -242,6 +244,13 @@ class TestDashboardMetricsAndSecurity(TestCase):
         html = response.content.decode()
 
         self.assertIn("Investigation Dashboard", html)
+        self.assertIn("Verdict Distribution", html)
+        self.assertIn("Quick look suggested", html)
+        self.assertIn("No indicators found", html)
+        self.assertNotIn("Risk Level", html)
+        self.assertNotIn("High risk", html)
+        self.assertNotIn("Medium risk", html)
+        self.assertNotIn("Low observed risk", html)
         self.assertIn("Malware intelligence matches", html)
         self.assertNotIn("URLhaus phishing", html)
         self.assertIn("<progress", html)

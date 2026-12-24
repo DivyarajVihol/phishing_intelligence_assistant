@@ -36,8 +36,8 @@ An explainable, defensible investigation assistant for suspicious URLs. The assi
   - User-facing triage verdicts: `Investigate` (`x`), `Take a closer look` (`!!`), `Quick look suggested` (`!`), `No indicators found` (`--`), and `Inconclusive` (`?`).
   - Internal deterministic 0–100 risk score and level (`high`, `medium`, `low_observed`, `inconclusive`) are stored in the database and JSON export for compatibility, never shown as a score or points table in the UI/PDF.
   - Confirmed threat feed matches force the internal score to ≥ 90 and the verdict to `Investigate`.
-- **Investigation History**: Search and multi-facet filtering (URL/domain search, date range, risk tier, threat feed matches, status, ML classification) with pagination.
-- **Metrics Dashboard**: 30-day activity trends, risk distribution, top registered domains and TLDs, check availability, and ML prediction splits.
+- **Investigation History**: Search and multi-facet filtering (URL/domain search, date range, verdict, threat feed matches, status, ML classification) with pagination (25 per page).
+- **Metrics Dashboard**: 30-day activity trends, verdict distribution across all five verdicts, top registered domains and TLDs, check availability, and ML prediction splits.
 - **Investigation Reports**: Downloadable PDF reports (`investigation-report-<id>.pdf`, generated via `reportlab` with defanged URLs and no hyperlinks) and machine-readable JSON exports with complete evidence records.
 
 ---

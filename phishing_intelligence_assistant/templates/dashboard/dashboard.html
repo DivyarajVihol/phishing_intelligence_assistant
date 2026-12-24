@@ -33,22 +33,22 @@
         </div>
     </div>
 
-    <!-- 1. Risk distribution -->
+    <!-- 1. Verdict distribution -->
     <div class="card">
-        <h2>Risk Level Distribution</h2>
+        <h2>Verdict Distribution</h2>
         <div class="table-responsive">
             <table class="table">
                 <thead>
                     <tr>
-                        <th>Risk Level</th>
+                        <th>Verdict</th>
                         <th>Analyses</th>
                         <th>Proportion</th>
                     </tr>
                 </thead>
                 <tbody>
-                    {% for item in metrics.risk_distribution %}
+                    {% for item in metrics.verdict_distribution %}
                     <tr>
-                        <td><span class="badge {{ item.badge }}">{{ item.label }}</span></td>
+                        <td><span class="verdict-tag {{ item.css_class }}">{{ item.symbol }} {{ item.label }}</span></td>
                         <td>{{ item.count }}</td>
                         <td>
                             <div class="meter-cell">

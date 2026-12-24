@@ -44,14 +44,15 @@ class HistoryFilterForm(forms.Form):
         label="To",
         widget=forms.DateInput(attrs={"type": "date", "class": "input-date"}),
     )
-    risk_level = forms.ChoiceField(
+    verdict = forms.ChoiceField(
         required=False,
-        label="Risk Level",
+        label="Verdict",
         choices=[
-            ("", "All risk levels"),
-            ("high", "High risk"),
-            ("medium", "Medium risk"),
-            ("low_observed", "Low observed risk"),
+            ("", "All verdicts"),
+            ("investigate", "Investigate"),
+            ("closer_look", "Take a closer look"),
+            ("quick_look", "Quick look suggested"),
+            ("no_indicators", "No indicators found"),
             ("inconclusive", "Inconclusive"),
         ],
         widget=forms.Select(attrs={"class": "select-filter"}),

@@ -12,6 +12,14 @@ from apps.analysis.models import (
     ParsedURLRecord,
     ThreatIntelLookupRecord,
 )
+from apps.analysis.presentation import derive_investigation_verdict
+from apps.risk_engine.verdict import (
+    VERDICT_CLOSER_LOOK,
+    VERDICT_INCONCLUSIVE,
+    VERDICT_INVESTIGATE,
+    VERDICT_NO_INDICATORS,
+    VERDICT_QUICK_LOOK,
+)
 
 
 def get_total_analyses() -> int:
@@ -19,28 +27,32 @@ def get_total_analyses() -> int:
     return Investigation.objects.count()
 
 
-def get_risk_distribution(total: int) -> list[dict[str, Any]]:
-    """Return counts and percentages for each risk level."""
-    counts = dict(
-        Investigation.objects.values("overall_level")
-        .annotate(cnt=Count("id"))
-        .values_list("overall_level", "cnt")
+def get_verdict_distribution(total: int) -> list[dict[str, Any]]:
+    """Return counts and percentages for all five user-facing verdicts."""
+    verdicts = (
+        VERDICT_INVESTIGATE,
+        VERDICT_CLOSER_LOOK,
+        VERDICT_QUICK_LOOK,
+        VERDICT_NO_INDICATORS,
+        VERDICT_INCONCLUSIVE,
     )
-    levels = [
-        ("high", "High risk", "badge--high"),
-        ("medium", "Medium risk", "badge--medium"),
-        ("low_observed", "Low observed risk", "badge--low"),
-        ("inconclusive", "Inconclusive", "badge--inconclusive"),
-    ]
+    counts: dict[str, int] = {v.key: 0 for v in verdicts}
+    for inv in Investigation.objects.prefetch_related("findings", "threat_lookups").all():
+        v = derive_investigation_verdict(
+            inv.overall_level, list(inv.findings.all()), list(inv.threat_lookups.all())
+        )
+        counts[v.key] = counts.get(v.key, 0) + 1
+
     result = []
-    for key, label, badge in levels:
-        cnt = counts.get(key, 0)
+    for v in verdicts:
+        cnt = counts[v.key]
         pct = (cnt / total * 100) if total > 0 else 0.0
         result.append(
             {
-                "key": key,
-                "label": label,
-                "badge": badge,
+                "key": v.key,
+                "label": v.label,
+                "symbol": v.symbol,
+                "css_class": v.css_class,
                 "count": cnt,
                 "percentage": round(pct, 1),
             }
@@ -172,7 +184,7 @@ def get_dashboard_metrics() -> dict[str, Any]:
     total = get_total_analyses()
     return {
         "total_analyses": total,
-        "risk_distribution": get_risk_distribution(total),
+        "verdict_distribution": get_verdict_distribution(total),
         "threat_intel": get_threat_intel_metrics(total),
         "activity_over_time": get_activity_over_time(30),
         "top_domains": get_top_domains(10),

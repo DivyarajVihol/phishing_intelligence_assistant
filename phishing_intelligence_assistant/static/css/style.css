@@ -95,6 +95,7 @@ a:hover { color: var(--text); }
 .verdict--closer { color: var(--orange); border-color: var(--orange); }
 .verdict--quick { color: var(--yellow); border-color: var(--yellow); }
 .verdict--clear, .verdict--inconclusive { color: var(--faint); border-color: var(--line-strong); }
+.verdict-tag { font-family: var(--font-mono); font-size: 13px; font-weight: 700; white-space: nowrap; }
 .finding-card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 18px 22px; display: flex; flex-direction: column; gap: 6px; }
 .finding-card-title { font-family: var(--font-mono); font-weight: 700; }
 .tag-warn { color: var(--yellow); }
@@ -142,10 +143,11 @@ a:hover { color: var(--text); }
 .stat-card-number { font-family: var(--font-mono); font-size: 28px; font-weight: 700; }
 .stat-card-caption { font-size: 13px; color: var(--faint); }
 .meter-cell { display: flex; align-items: center; gap: 8px; }
-progress.meter-bar { width: 120px; height: 8px; accent-color: var(--muted); }
-progress.meter-bar--high { accent-color: var(--red-text); }
-progress.meter-bar--medium { accent-color: var(--orange); }
-progress.meter-bar--low_observed { accent-color: var(--yellow); }
+progress.meter-bar { width: 120px; height: 8px; accent-color: var(--faint); }
+progress.meter-bar--investigate { accent-color: var(--red-text); }
+progress.meter-bar--closer_look { accent-color: var(--orange); }
+progress.meter-bar--quick_look { accent-color: var(--yellow); }
+progress.meter-bar--no_indicators, progress.meter-bar--inconclusive { accent-color: var(--faint); }
 .empty-state { text-align: center; padding: 32px; color: var(--muted); }
 .report-meta-grid { display: flex; flex-wrap: wrap; gap: 16px; color: var(--muted); font-size: 14px; margin-bottom: 12px; }
 .report-meta-label { font-weight: 600; color: var(--text); margin-right: 4px; }
