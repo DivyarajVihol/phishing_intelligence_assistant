@@ -37,8 +37,11 @@
             <div class="panel-list">
                 {% for item in recent_checks %}
                 <div class="recent-row">
-                    <span>{{ item.submitted_url|defang }}</span>
-                    <span class="recent-date">{{ item.submitted_at|fmt_date }}</span>
+                    <span>{{ item.investigation.submitted_url|defang }}</span>
+                    <span class="recent-meta">
+                        <span class="{{ item.verdict.css_class }}">{{ item.verdict.symbol }} {{ item.verdict.short_label }}</span>
+                        <span class="recent-date">{{ item.investigation.submitted_at|fmt_date }}</span>
+                    </span>
                 </div>
                 {% empty %}
                 <div class="recent-row">

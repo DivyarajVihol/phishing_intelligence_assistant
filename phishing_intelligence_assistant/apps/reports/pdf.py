@@ -54,8 +54,8 @@ def generate_pdf_bytes(report: dict[str, Any]) -> bytes:
     styles = make_pdf_styles()
     story = (
         build_header_and_assessment(report, styles)
-        + build_intel_and_ml_sections(report, styles)
         + build_findings_and_footer_sections(report, styles)
+        + build_intel_and_ml_sections(report, styles)
     )
     doc.build(story, canvasmaker=_NumberedCanvas)
     return buf.getvalue()

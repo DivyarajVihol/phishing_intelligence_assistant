@@ -76,29 +76,26 @@ class TestAnalysisViews(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "analysis/result.html")
 
-        # Section 1: Assessment
-        self.assertContains(response, "Overall Assessment")
-        self.assertContains(response, "Points Breakdown")
-        self.assertContains(response, "Based on")
+        # Section 1: Command line & Verdict
+        self.assertContains(response, "analyst@phish-intel:~$")
+        self.assertContains(response, "VERDICT")
+        self.assertContains(response, "Inconclusive")
 
-        # Section 2: Threat Intelligence
-        self.assertContains(response, "Threat Intelligence")
+        # Section 3-7: Findings, Nothing found, Unavailable, Limits, Technical details
+        self.assertContains(response, "Findings")
+        self.assertContains(response, "Nothing found by these checks")
+        self.assertContains(response, "Unavailable / not completed")
+        self.assertContains(response, "What this tool cannot see")
+        self.assertContains(response, "Technical details")
         self.assertContains(response, "phishtank")
+        self.assertContains(response, "check log")
+        self.assertContains(response, "next steps")
 
-        # Section 3: Local Findings
-        self.assertContains(response, "Local URL and Obfuscation Findings")
-
-        # Section 4: Machine Learning
-        self.assertContains(response, "Machine Learning Prediction")
-
-        # Section 6: Unavailable checks
-        self.assertContains(response, "Unavailable / Not Completed Checks")
-
-        # Section 7: Parsed components
-        self.assertContains(response, "Parsed URL Components")
-
-        # Section 8: Limitation notice
+        # Limitation notice verbatim and no score/points/risk-band leaks
+        self.assertContains(response, "This tool does not read the page content, so it can miss a fake login page.")
         self.assertContains(response, LIMITATION_NOTICE)
+        self.assertNotContains(response, "Points Breakdown")
+        self.assertNotContains(response, "/ 100")
 
     @patch("apps.threat_intel.service.query_sources")
     def test_result_threat_intel_no_match_with_record_id_and_ml_labels(
@@ -120,12 +117,8 @@ class TestAnalysisViews(TestCase):
         self.assertIn("Reported to this source but not confirmed as phishing", html)
         self.assertNotIn('href="99999"', html)
 
-        # ML label and note
-        self.assertIn("Not phishing-like", html)
-        self.assertIn(
-            "This model only looks at the domain name, so it can miss phishing hosted on shared platforms. It is a supporting signal only.",
-            html,
-        )
+        # ML label and note in technical details
+        self.assertIn("not phishing-like", html.lower())
         self.assertNotIn(">benign<", html)
 
     def test_result_page_ml_phishing_like_label(self) -> None:
@@ -327,15 +320,18 @@ class TestDateFormattingDisplay(TestCase):
         self.assertEqual(fmt_date("2026-11-24"), "24-Nov-2026")
 
     def test_fmt_datetime_filter(self) -> None:
-        """Assert fmt_datetime formats to d-M-Y h:i A handling noon and midnight correctly."""
+        """Assert fmt_datetime formats to d-M-Y h:i A IST handling noon, midnight, and UTC->IST."""
         dt_pm = datetime(2026, 11, 24, 15, 22)
-        self.assertEqual(fmt_datetime(dt_pm), "24-Nov-2026 03:22 PM")
+        self.assertEqual(fmt_datetime(dt_pm), "24-Nov-2026 03:22 PM IST")
 
         dt_midnight = datetime(2026, 11, 24, 0, 5)
-        self.assertEqual(fmt_datetime(dt_midnight), "24-Nov-2026 12:05 AM")
+        self.assertEqual(fmt_datetime(dt_midnight), "24-Nov-2026 12:05 AM IST")
 
         dt_noon = datetime(2026, 11, 24, 12, 30)
-        self.assertEqual(fmt_datetime(dt_noon), "24-Nov-2026 12:30 PM")
+        self.assertEqual(fmt_datetime(dt_noon), "24-Nov-2026 12:30 PM IST")
+
+        dt_utc = datetime(2026, 11, 24, 15, 22, tzinfo=dt_timezone.utc)
+        self.assertEqual(fmt_datetime(dt_utc), "24-Nov-2026 08:52 PM IST")
 
     def test_none_gives_dash(self) -> None:
         """Assert None or empty values return '-'."""
@@ -352,16 +348,18 @@ class TestDateFormattingDisplay(TestCase):
             d = date(2026, 3, 24)
             dt = datetime(2026, 3, 24, 15, 22)
             self.assertEqual(fmt_date(d), "24-Mar-2026")
-            self.assertEqual(fmt_datetime(dt), "24-Mar-2026 03:22 PM")
+            self.assertEqual(fmt_datetime(dt), "24-Mar-2026 03:22 PM IST")
         finally:
             translation.activate(cur_lang)
 
     def test_pages_display_new_format(self) -> None:
-        """Assert result, history, and dashboard pages render dates in the unified format."""
+        """Assert result, history, and dashboard pages render dates in the unified IST format."""
+        from zoneinfo import ZoneInfo
+
         target_dt = timezone.now().replace(hour=15, minute=22, second=0, microsecond=0)
-        local_dt = timezone.localtime(target_dt)
-        expected_date = local_dt.strftime("%d-%b-%Y")
-        expected_dt = local_dt.strftime("%d-%b-%Y %I:%M %p")
+        ist_dt = target_dt.astimezone(ZoneInfo("Asia/Kolkata"))
+        expected_date = ist_dt.strftime("%d-%b-%Y")
+        expected_dt = f"{ist_dt.strftime('%d-%b-%Y %I:%M %p')} IST"
         inv = Investigation.objects.create(
             submitted_url="https://date-format-check.com/login",
             overall_level="high",
@@ -435,6 +433,49 @@ class TestDesignFoundation(TestCase):
         for idx in range(1, 5):
             self.assertIn(f"hxxps://recent-{idx}[.]example[.]com/path", html)
             self.assertNotIn(f"https://recent-{idx}.example.com/path", html)
+        self.assertIn("no indicators", html)
+
+    def test_no_open_and_no_score_for_every_verdict_on_result_page(self) -> None:
+        """Assert result page hides score/points and obeys NEVER-OPEN for all 5 verdicts."""
+        cases = [
+            ("high", 90, [], "Investigate"),
+            ("medium", 40, [], "Take a closer look"),
+            ("low_observed", 2, [("dns.records", "enrichment", "flagged", "low")], "Quick look suggested"),
+            ("low_observed", 0, [], "No indicators found"),
+            ("inconclusive", None, [], "Inconclusive"),
+        ]
+        for idx, (lvl, sc, findings_spec, expected_verdict) in enumerate(cases):
+            raw = f"https://verdict-{idx}.example.com/login?a=1"
+            inv = Investigation.objects.create(submitted_url=raw, overall_level=lvl, score=sc, summary="x")
+            for chk, cat, st, sev in findings_spec:
+                FindingRecord.objects.create(
+                    investigation=inv, check_name=chk, category=cat, status=st, severity=sev, explanation="ind"
+                )
+            resp = self.client.get(f"/result/{inv.id}/")
+            self.assertEqual(resp.status_code, 200)
+            html = resp.content.decode()
+            self.assertIn(expected_verdict, html)
+            self.assertIn(defang_url(raw), html)
+            self.assertNotIn(raw, html)
+            self.assertNotIn("Points Breakdown", html)
+            self.assertNotIn("/ 100", html)
+            self.assertNotIn("High risk", html)
+            self.assertNotIn("Medium risk", html)
+            self.assertNotIn("Low observed risk", html)
+
+    def test_clear_dns_records_titled_dns_records_not_no_address_records(self) -> None:
+        """Assert clear dns.records finding renders as 'DNS records' in Nothing found."""
+        inv = Investigation.objects.create(
+            submitted_url="https://dns-ok.example.com", overall_level="low_observed", score=0, summary="x"
+        )
+        FindingRecord.objects.create(
+            investigation=inv, check_name="dns.records", category="enrichment",
+            status="clear", severity="info", explanation="A/AAAA records resolved.",
+        )
+        resp = self.client.get(f"/result/{inv.id}/")
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "DNS records: A/AAAA records resolved.")
+        self.assertNotContains(resp, "No address records")
 
     def test_no_inline_styles_in_templates(self) -> None:
         """Assert no HTML template contains an inline style= attribute."""

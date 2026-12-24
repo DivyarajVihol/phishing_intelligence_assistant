@@ -10,6 +10,7 @@ from django.urls import reverse
 from apps.analysis.forms import HistoryFilterForm, URLSubmissionForm
 from apps.analysis.history import get_history_queryset
 from apps.analysis.models import Investigation
+from apps.analysis.presentation import derive_investigation_verdict
 from apps.analysis.services import analyse_url, get_investigation_context
 from apps.url_analyzer.parser import InvalidURLError
 
@@ -36,7 +37,19 @@ def submit(request: HttpRequest) -> HttpResponse:
     else:
         form = URLSubmissionForm()
 
-    recent_checks = Investigation.objects.order_by("-submitted_at", "-id")[:4]
+    recent_qs = (
+        Investigation.objects.prefetch_related("findings", "threat_lookups")
+        .order_by("-submitted_at", "-id")[:4]
+    )
+    recent_checks = [
+        {
+            "investigation": inv,
+            "verdict": derive_investigation_verdict(
+                inv.overall_level, list(inv.findings.all()), list(inv.threat_lookups.all())
+            ),
+        }
+        for inv in recent_qs
+    ]
     context = {
         "form": form,
         "redirect_check_enabled": redirect_enabled,

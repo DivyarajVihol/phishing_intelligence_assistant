@@ -10,15 +10,16 @@ from apps.analysis.models import (
     ParsedURLRecord,
     ThreatIntelLookupRecord,
 )
+from apps.analysis.presentation import (
+    build_check_log,
+    build_findings_display,
+    build_nothing_found,
+    build_unavailable_items,
+    derive_investigation_verdict,
+    to_core_findings,
+)
 from apps.core.types import Assessment, Finding, ParsedURL, Prediction, ThreatLookup
 from apps.risk_engine.engine import assess
-
-_LEVEL_MAP = {
-    "high": ("High risk", "badge--high"),
-    "medium": ("Medium risk", "badge--medium"),
-    "low_observed": ("Low observed risk", "badge--low"),
-    "inconclusive": ("Inconclusive", "badge--inconclusive"),
-}
 
 
 def _save_parsed_url(investigation: Investigation, parsed: ParsedURL) -> None:
@@ -102,28 +103,20 @@ def get_investigation_context(investigation: Investigation) -> dict:
     """Prepare structured template context for investigation result page."""
     finding_records = list(investigation.findings.all())
     lookups = list(investigation.threat_lookups.all())
-    finding_objs = [
-        Finding(
-            check_name=f.check_name, category=f.category, status=f.status,
-            severity=f.severity, explanation=f.explanation, evidence=f.evidence,
-            source=f.source, checked_at=f.checked_at,
-        ) for f in finding_records
-    ]
-    assessment = assess(finding_objs)
-    label, badge_cls = _LEVEL_MAP.get(
-        investigation.overall_level, ("Inconclusive", "badge--inconclusive")
-    )
+    parsed = investigation.parsed_urls.first()
+    ml_pred = investigation.ml_predictions.first()
+    assessment = assess(to_core_findings(finding_records))
+    verdict = derive_investigation_verdict(investigation.overall_level, finding_records, lookups)
     return {
         "investigation": investigation,
-        "parsed": investigation.parsed_urls.first(),
-        "ml_pred": investigation.ml_predictions.first(),
-        "level_label": label,
-        "badge_class": badge_cls,
+        "parsed": parsed,
+        "ml_pred": ml_pred,
+        "verdict": verdict,
         "assessment": assessment,
-        "show_score": (investigation.overall_level != "inconclusive" and assessment.score is not None),
         "threat_lookups": lookups,
-        "local_findings": [f for f in finding_records if f.category == "heuristic" and f.status != "unavailable"],
-        "enrichment_findings": [f for f in finding_records if f.category == "enrichment" and f.status != "unavailable"],
-        "unavailable_findings": [f for f in finding_records if f.status == "unavailable"],
-        "unavailable_lookups": [l for l in lookups if l.query_status == "unavailable"],
+        "threat_matches": [l for l in lookups if l.matched],
+        "findings_display": build_findings_display(finding_records),
+        "nothing_found": build_nothing_found(finding_records, lookups, ml_pred),
+        "unavailable_items": build_unavailable_items(finding_records, lookups),
+        "check_log": build_check_log(parsed, finding_records, lookups, ml_pred),
     }

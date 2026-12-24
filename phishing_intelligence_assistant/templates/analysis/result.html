@@ -1,268 +1,145 @@
 {% extends "base.html" %}
 {% load defang dates %}
 
-{% block title %}Investigation #{{ investigation.id }} - Phishing Intelligence Assistant{% endblock %}
+{% block title %}Investigation #{{ investigation.id }} — phish-intel{% endblock %}
 
 {% block content %}
-<div class="result-header card">
-    <div class="submitted-url-bar">
-        <span class="url-label">Submitted URL (Defanged):</span>
-        <code class="defanged-url">{{ investigation.submitted_url|defang }}</code>
-        <button type="button" class="btn btn--secondary btn--sm" id="copy-defanged-btn" data-url="{{ investigation.submitted_url|defang }}">Copy defanged URL</button>
-        <a href="{% url 'report_pdf' investigation.id %}" class="btn btn--secondary btn--sm">Download PDF</a>
-        <a href="{% url 'report_json' investigation.id %}" class="btn btn--secondary btn--sm">Download JSON</a>
-    </div>
-    <p class="submitted-time-line muted-text">Submitted: {{ investigation.submitted_at|fmt_datetime }}</p>
-</div>
-
-<!-- 1. Overall assessment -->
-<section class="card section-assessment">
-    <h2>Overall Assessment</h2>
-    <div class="assessment-summary-row">
-        <div class="assessment-badge-box">
-            <span class="badge {{ badge_class }}">{{ level_label }}</span>
+<div class="result-stack">
+    <div class="cmd-bar">
+        <div class="cmd-line">
+            <span class="prompt">analyst@phish-intel:~$</span> analyse {{ investigation.submitted_url|defang }}
         </div>
-        {% if show_score %}
-        <div class="score">
-            <span class="score-number">{{ investigation.score }} / 100</span>
-            <span class="score-caption">higher means more suspicious</span>
-            <progress class="meter-bar meter-bar--{{ investigation.overall_level }}" value="{{ investigation.score }}" max="100"></progress>
+        <div class="cmd-actions">
+            <span class="recent-date">{{ investigation.submitted_at|fmt_datetime }}</span>
+            <button type="button" class="btn btn--secondary btn--sm" id="copy-defanged-btn" data-url="{{ investigation.submitted_url|defang }}">copy url</button>
         </div>
-        {% endif %}
     </div>
 
-    <p class="coverage-line">Based on {{ assessment.checks_completed }} of {{ assessment.checks_total }} checks completed.</p>
-    <p class="assessment-summary">{{ assessment.summary }}</p>
-
-    {% if assessment.reasons %}
-    <div class="assessment-reasons">
-        <h3>Key Indicators</h3>
-        <ul>
-            {% for reason in assessment.reasons %}
-            <li>{{ reason }}</li>
-            {% endfor %}
-        </ul>
-    </div>
-    {% endif %}
-
-    <div class="points-breakdown">
-        <h3>Points Breakdown</h3>
-        <table class="table">
-            <thead>
-                <tr>
-                    <th>Check Group</th>
-                    <th>Points</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for group_name, points in assessment.breakdown %}
-                <tr>
-                    <td>{{ group_name }}</td>
-                    <td>{{ points }}</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
-</section>
-
-<!-- 2. Threat intelligence -->
-<section class="card section-threat-intel">
-    <h2>Threat Intelligence</h2>
-    <table class="table">
-        <thead>
-            <tr>
-                <th>Source</th>
-                <th>Status</th>
-                <th>Record ID</th>
-                <th>Queried At</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for lk in threat_lookups %}
-            <tr>
-                <td><strong>{{ lk.source }}</strong></td>
-                <td>
-                    {% if lk.query_status == "match" %}
-                        <span class="badge badge--high">Match found</span>
-                    {% elif lk.query_status == "no_match" %}
-                        <span class="badge badge--inconclusive">No match found in this source at the time of lookup.</span>
-                    {% elif lk.query_status == "unavailable" %}
-                        <span class="badge badge--inconclusive">Unavailable</span>
-                    {% else %}
-                        <span class="badge badge--inconclusive">Not configured</span>
-                    {% endif %}
-                </td>
-                <td>
-                    {% if lk.source_record_id %}
-                        <code>{{ lk.source_record_id }}</code>{% if lk.query_status == "no_match" %} <span class="muted-text">Reported to this source but not confirmed as phishing</span>{% endif %}
-                    {% else %}
-                        <span class="muted-text">—</span>
-                    {% endif %}
-                </td>
-                <td>{{ lk.queried_at|fmt_datetime }}</td>
-            </tr>
-            {% empty %}
-            <tr>
-                <td colspan="4">No threat intelligence lookups recorded.</td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
-</section>
-
-<!-- 3. Local URL and obfuscation findings -->
-<section class="card section-local-findings">
-    <h2>Local URL and Obfuscation Findings</h2>
-    {% if local_findings %}
-        <div class="findings-list">
-            {% for f in local_findings %}
-            <div class="finding">
-                <div class="finding-header">
-                    <span class="finding-title">{{ f.check_name }}</span>
-                    <span class="chip chip--{{ f.severity }}">{{ f.severity }}</span>
-                </div>
-                <p class="finding-explanation">{{ f.explanation }}</p>
-            </div>
-            {% endfor %}
-        </div>
-    {% else %}
-        <p class="muted-text">No suspicious heuristic indicators flagged in completed local checks.</p>
-    {% endif %}
-</section>
-
-<!-- 4. ML prediction -->
-<section class="card section-ml">
-    <h2>Machine Learning Prediction</h2>
-    {% if ml_pred %}
-    <table class="table">
-        <tbody>
-            <tr>
-                <th>Model</th>
-                <td>{{ ml_pred.model_name }} ({{ ml_pred.model_version }})</td>
-            </tr>
-            <tr>
-                <th>Classification</th>
-                <td>
-                    {% if ml_pred.predicted_class == "phishing_like" %}
-                        <span class="badge badge--high">Phishing-like</span>
-                    {% else %}
-                        <span class="badge badge--low">Not phishing-like</span>
-                    {% endif %}
-                </td>
-            </tr>
-            <tr>
-                <th>Model Score</th>
-                <td>{{ ml_pred.score|floatformat:4 }}</td>
-            </tr>
-            <tr>
-                <th>Decision Threshold</th>
-                <td>{{ ml_pred.threshold|floatformat:4 }}</td>
-            </tr>
-        </tbody>
-    </table>
-    <p class="notice">This model only looks at the domain name, so it can miss phishing hosted on shared platforms. It is a supporting signal only.</p>
-    {% elif parsed and parsed.is_ip_host %}
-    <p class="muted-text">ML is not applicable to IP-address hosts (the model was trained on domain names).</p>
-    {% else %}
-    <p class="muted-text">Machine learning prediction is not available for this investigation.</p>
-    {% endif %}
-</section>
-
-<!-- 5. Enrichment (only if present) -->
-{% if enrichment_findings %}
-<section class="card section-enrichment">
-    <h2>Domain Enrichment</h2>
-    <div class="findings-list">
-        {% for f in enrichment_findings %}
-        <div class="finding">
-            <div class="finding-header">
-                <span class="finding-title">{{ f.check_name }}</span>
-                <span class="chip chip--{{ f.severity }}">{{ f.severity }}</span>
-            </div>
-            <p class="finding-explanation">{{ f.explanation }}</p>
-            {% if f.evidence.hops %}
-            <ul class="redirect-hops">
-                {% for hop in f.evidence.hops %}
-                <li><code>{{ hop.source }}</code> &rarr; <code>{{ hop.destination }}</code> (HTTP {{ hop.status_code }})</li>
-                {% endfor %}
-            </ul>
-            {% endif %}
-        </div>
+    <section class="verdict-box {{ verdict.css_class }}">
+        <div class="verdict-kicker">VERDICT</div>
+        <h1 class="verdict-title">{{ verdict.symbol }} {{ verdict.label }}</h1>
+        <p class="verdict-sentence">{{ verdict.sentence }}</p>
+        {% for lk in threat_matches %}
+        <p class="verdict-match">Threat-feed match: {{ lk.source }} (record <code>{{ lk.source_record_id|default:"-" }}</code>, queried {{ lk.queried_at|fmt_datetime }}).</p>
         {% endfor %}
+    </section>
+
+    <div class="home-grid">
+        <div class="home-recent result-col">
+            <h2 class="section-title"><span class="prompt">##</span> Findings</h2>
+            {% if findings_display %}
+                {% for f in findings_display %}
+                <article class="finding-card">
+                    <div class="finding-card-title"><span class="{{ f.tag_class }}">{{ f.tag }}</span> {{ f.title }}</div>
+                    <div>{{ f.explanation }}</div>
+                    <div class="muted-text">Why it matters: {{ f.why_it_matters }}</div>
+                    {% if f.hops %}
+                    <ul class="steps-list">
+                        {% for hop in f.hops %}
+                        <li><code>{{ hop.source }}</code> &rarr; <code>{{ hop.destination }}</code> (HTTP {{ hop.status_code }})</li>
+                        {% endfor %}
+                    </ul>
+                    {% endif %}
+                </article>
+                {% endfor %}
+            {% else %}
+                <div class="finding-card">
+                    <div class="muted-text">No suspicious indicators were flagged by completed checks.</div>
+                </div>
+            {% endif %}
+
+            <h2 class="section-title"><span class="prompt">##</span> Nothing found by these checks</h2>
+            <div class="nothing-box">
+                {% for line in nothing_found %}
+                <div>[ -- ] {{ line }}</div>
+                {% empty %}
+                <div class="muted-text">No completed checks returned a clear result.</div>
+                {% endfor %}
+            </div>
+
+            <h2 class="section-title"><span class="prompt">##</span> Unavailable / not completed</h2>
+            <div class="nothing-box">
+                {% for item in unavailable_items %}
+                <div>[ ? ] {{ item.name }}: {{ item.detail }}</div>
+                {% empty %}
+                <div class="muted-text">All scheduled checks completed.</div>
+                {% endfor %}
+            </div>
+
+            <section class="limits-box">
+                <h2 class="limits-title">What this tool cannot see</h2>
+                <p class="notice">This tool does not read the page content, so it can miss a fake login page. These results are indicators for investigation. They do not independently establish that a website is malicious or safe. A missing threat-feed record does not mean a URL is safe.</p>
+            </section>
+
+            <details class="tech-details">
+                <summary>Technical details</summary>
+                <div class="tech-body">
+                    <h3>Threat intelligence</h3>
+                    <div class="table-responsive">
+                        <table class="table">
+                            <thead><tr><th>Source</th><th>Status</th><th>Record ID</th><th>Queried At</th></tr></thead>
+                            <tbody>
+                                {% for lk in threat_lookups %}
+                                <tr>
+                                    <td>{{ lk.source }}</td>
+                                    <td>{% if lk.query_status == "match" %}Match found{% elif lk.query_status == "no_match" %}No match found in this source at the time of lookup{% elif lk.query_status == "unavailable" %}Unavailable{% else %}Not configured{% endif %}</td>
+                                    <td>{% if lk.source_record_id %}<code>{{ lk.source_record_id }}</code>{% if lk.query_status == "no_match" %} <span class="muted-text">Reported to this source but not confirmed as phishing</span>{% endif %}{% else %}-{% endif %}</td>
+                                    <td>{{ lk.queried_at|fmt_datetime }}</td>
+                                </tr>
+                                {% empty %}
+                                <tr><td colspan="4">No threat intelligence lookups recorded.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <h3>ML domain model</h3>
+                    {% if ml_pred %}
+                    <p class="notice">Model: {{ ml_pred.model_name }} ({{ ml_pred.model_version }}) | Label: {% if ml_pred.predicted_class == "phishing_like" %}Phishing-like{% else %}Not phishing-like{% endif %} | Model score: {{ ml_pred.score|floatformat:4 }} | Threshold: {{ ml_pred.threshold|floatformat:4 }}</p>
+                    {% elif parsed and parsed.is_ip_host %}
+                    <p class="muted-text">ML is not applicable to IP-address hosts (the model was trained on domain names).</p>
+                    {% else %}
+                    <p class="muted-text">Machine learning prediction is not available.</p>
+                    {% endif %}
+
+                    <h3>Parsed URL components</h3>
+                    {% if parsed %}
+                    <table class="table">
+                        <tbody>
+                            <tr><th>Scheme</th><td><code>{{ parsed.scheme }}</code>{% if parsed.scheme_assumed %} (assumed){% endif %}</td></tr>
+                            <tr><th>Hostname</th><td><code>{{ parsed.hostname|defang }}</code></td></tr>
+                            <tr><th>Registered domain</th><td><code>{{ parsed.registered_domain|defang }}</code></td></tr>
+                            {% if parsed.subdomain %}<tr><th>Subdomain</th><td><code>{{ parsed.subdomain|defang }}</code></td></tr>{% endif %}
+                            <tr><th>Path</th><td><code>{{ parsed.path|default:"/" }}</code></td></tr>
+                            {% if parsed.query %}<tr><th>Query</th><td><code>{{ parsed.query }}</code></td></tr>{% endif %}
+                            {% if parsed.port %}<tr><th>Port</th><td><code>{{ parsed.port }}</code></td></tr>{% endif %}
+                            <tr><th>IP host</th><td>{{ parsed.is_ip_host|yesno:"Yes,No" }}</td></tr>
+                        </tbody>
+                    </table>
+                    {% endif %}
+                </div>
+            </details>
+        </div>
+
+        <aside class="home-side result-side">
+            <div class="side-list check-log">
+                <div class="side-heading">check log</div>
+                {% for name, st in check_log %}
+                <div>&gt; {{ name }} ... {{ st }}</div>
+                {% endfor %}
+                <div class="muted-text">{{ assessment.checks_completed }} of {{ assessment.checks_total }} checks completed</div>
+            </div>
+
+            <div class="side-list">
+                <div class="side-heading">next steps</div>
+                <div class="step-danger">1. Do not open the link or enter any details.</div>
+                <div>2. Confirm through the organisation's official channel.</div>
+                <div>3. Report it to your security team.</div>
+            </div>
+
+            <a href="{% url 'report_pdf' investigation.id %}" class="btn btn--primary">export --pdf</a>
+            <a href="{% url 'report_json' investigation.id %}" class="btn btn--secondary">export --json</a>
+        </aside>
     </div>
-</section>
-{% endif %}
-
-<!-- 6. Unavailable / not completed checks -->
-<section class="card section-unavailable">
-    <h2>Unavailable / Not Completed Checks</h2>
-    {% if unavailable_findings or unavailable_lookups %}
-        <ul class="unavailable-list">
-            {% for f in unavailable_findings %}
-            <li><strong>{{ f.check_name }}</strong>: {{ f.explanation }}</li>
-            {% endfor %}
-            {% for lk in unavailable_lookups %}
-            <li><strong>{{ lk.source }}</strong>: Threat intelligence query was unavailable ({{ lk.error|default:"Service error" }}).</li>
-            {% endfor %}
-        </ul>
-    {% else %}
-        <p class="muted-text">All scheduled checks completed successfully.</p>
-    {% endif %}
-</section>
-
-<!-- 7. Parsed URL components table -->
-<section class="card section-parsed">
-    <h2>Parsed URL Components</h2>
-    {% if parsed %}
-    <table class="table">
-        <tbody>
-            <tr>
-                <th>Scheme</th>
-                <td><code>{{ parsed.scheme }}</code> {% if parsed.scheme_assumed %}<span class="chip chip--info">assumed</span>{% endif %}</td>
-            </tr>
-            <tr>
-                <th>Hostname</th>
-                <td><code>{{ parsed.hostname|defang }}</code></td>
-            </tr>
-            <tr>
-                <th>Registered Domain</th>
-                <td><code>{{ parsed.registered_domain|defang }}</code></td>
-            </tr>
-            {% if parsed.subdomain %}
-            <tr>
-                <th>Subdomain</th>
-                <td><code>{{ parsed.subdomain|defang }}</code></td>
-            </tr>
-            {% endif %}
-            <tr>
-                <th>Path</th>
-                <td><code>{{ parsed.path|default:"/" }}</code></td>
-            </tr>
-            {% if parsed.query %}
-            <tr>
-                <th>Query</th>
-                <td><code>{{ parsed.query }}</code></td>
-            </tr>
-            {% endif %}
-            {% if parsed.port %}
-            <tr>
-                <th>Port</th>
-                <td><code>{{ parsed.port }}</code></td>
-            </tr>
-            {% endif %}
-            <tr>
-                <th>IP Host</th>
-                <td>{{ parsed.is_ip_host|yesno:"Yes,No" }}</td>
-            </tr>
-        </tbody>
-    </table>
-    {% endif %}
-</section>
-
-<!-- 8. Limitation notice (verbatim from docs/06) -->
-<section class="card section-limitation">
-    <h2>Notice</h2>
-    <p class="notice">These results are indicators for investigation. They do not independently establish that a website is malicious or safe. A missing threat-feed record does not mean a URL is safe.</p>
-</section>
+</div>
 {% endblock %}

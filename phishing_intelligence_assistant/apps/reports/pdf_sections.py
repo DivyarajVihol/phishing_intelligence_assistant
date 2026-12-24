@@ -54,7 +54,7 @@ def _format_parsed_rows(parsed: dict[str, Any]) -> list[list[str]]:
     return rows
 
 
-def _format_enrichment_explanation(finding: dict[str, Any]) -> str:
+def _format_finding_text(finding: dict[str, Any]) -> str:
     """Append approximate years to domain age explanations and format redirect hops."""
     text = str(finding.get("explanation", ""))
     m = re.match(r"^Domain age is (\d+) days\.$", text)
@@ -62,7 +62,7 @@ def _format_enrichment_explanation(finding: dict[str, Any]) -> str:
         days = int(m.group(1))
         years = days // 365
         if years >= 1:
-            return f"Domain age is {days} days (about {years} year{'s' if years != 1 else ''})."
+            text = f"Domain age is {days} days (about {years} year{'s' if years != 1 else ''})."
     parts = [text]
     for idx, hop in enumerate(finding.get("hops") or [], start=1):
         parts.append(f"Hop {idx}: {hop.get('source', '')} -> {hop.get('destination', '')} (HTTP {hop.get('status_code', '')})")
@@ -97,70 +97,82 @@ def _simple_table(rows: list[list[Any]], widths: list[int], styles: dict[str, Pa
 
 def extract_report_text_lines(report: dict[str, Any]) -> list[str]:
     """Extract all plain-text lines from report dict using defanged URL only."""
-    a = report["assessment"]
+    a, v = report["assessment"], report["verdict"]
     lines = [
         clean_pdf_text(report["title"]),
         f"Report ID: {report['report_id']}",
         f"Generated: {fmt_datetime(report.get('generated_at'))}",
         f"Submitted: {fmt_datetime(report.get('submitted_at'))}",
         f"Submitted URL (Defanged): {report['submitted_url_defanged']}",
-        f"Risk Level: {a['level_label']}",
+        f"Verdict: {v['symbol']} {v['label']}",
+        clean_pdf_text(v["sentence"]),
         f"Coverage: Based on {a['coverage']['completed']} of {a['coverage']['total']} checks completed.",
-        clean_pdf_text(a["summary"]),
+        "Findings",
     ]
-    if a.get("show_score"):
-        lines.append(f"Score: {a['score']} / 100, higher means more suspicious")
-    lines.extend(clean_pdf_text(r) for r in a.get("reasons", []))
-    if a.get("points_breakdown"):
-        lines.append("Points Breakdown")
-        lines.extend(f"{b['group']}: {b['points']}" for b in a["points_breakdown"])
-    lines.extend(f"{lbl}: {val}" for lbl, val in _format_parsed_rows(report.get("parsed_components") or {}))
+    for f in report.get("findings_display", []):
+        lines.append(f"{f['tag']} {f['title']}: {_format_finding_text(f)}")
+        lines.append(f"Why it matters: {f['why_it_matters']}")
+    lines.append("Nothing found by these checks")
+    lines.extend(f"[ -- ] {line}" for line in report.get("nothing_found", []))
+    lines.extend(["What this tool cannot see", clean_pdf_text(f"This tool does not read the page content, so it can miss a fake login page. {report['limitations']}")])
+    lines.extend(f"Unavailable {u['name']} ({u['category']}): {u['explanation']}" for u in report.get("unavailable_checks", []))
+    lines.extend(clean_pdf_text(s) for s in report.get("suggested_next_steps", []))
+    lines.append("Technical details")
     lines.extend(" | ".join(_format_intel_row(lk)) for lk in report.get("threat_intel", []))
-    lines.extend(f"{f['check_name']} [{f['severity']}]: {f['explanation']}" for f in report.get("local_findings", []))
-    lines.extend(f"{f['check_name']} [{f['severity']}]: {_format_enrichment_explanation(f)}" for f in report.get("enrichment_findings", []))
     ml = report.get("ml_prediction")
     if ml:
         lines.append(f"ML: {ml['model_name']} {ml['model_version']} {ml['label']} score={ml['score']} threshold={ml['threshold']}")
-    lines.extend(f"Unavailable {u['name']} ({u['category']}): {u['explanation']}" for u in report.get("unavailable_checks", []))
-    lines.append(clean_pdf_text(report["limitations"]))
-    lines.extend(clean_pdf_text(s) for s in report.get("suggested_next_steps", []))
+    lines.extend(f"{lbl}: {val}" for lbl, val in _format_parsed_rows(report.get("parsed_components") or {}))
     return lines
 
 
 def build_header_and_assessment(report: dict[str, Any], styles: dict[str, ParagraphStyle]) -> list[Any]:
-    """Build title, metadata, defanged URL, parsed components, and assessment flowables."""
-    a = report["assessment"]
-    story: list[Any] = [
+    """Build title, metadata, defanged URL, and verdict flowables."""
+    a, v = report["assessment"], report["verdict"]
+    return [
         Paragraph(esc(report["title"]), styles["title"]),
         Paragraph(f"Report ID: {esc(report['report_id'])} | Generated: {esc(fmt_datetime(report.get('generated_at')))} | Submitted: {esc(fmt_datetime(report.get('submitted_at')))}", styles["small"]),
         Paragraph(f"<b>Submitted URL (Defanged):</b> {esc(report['submitted_url_defanged'])}", styles["body"]),
-        Paragraph("Overall Assessment", styles["h2"]),
-        Paragraph(f"<b>Level:</b> {esc(a['level_label'])}", styles["body"]),
+        Paragraph("Verdict", styles["h2"]),
+        Paragraph(f"<b>{esc(v['symbol'])} {esc(v['label'])}</b>", styles["body"]),
+        Paragraph(esc(v["sentence"]), styles["body"]),
+        Paragraph(f"Based on {esc(a['coverage']['completed'])} of {esc(a['coverage']['total'])} checks completed.", styles["body"]),
     ]
-    if a.get("show_score"):
-        story.append(Paragraph(f"<b>Risk Score:</b> {esc(a['score'])} / 100, higher means more suspicious", styles["body"]))
-    story.append(Paragraph(f"Based on {esc(a['coverage']['completed'])} of {esc(a['coverage']['total'])} checks completed.", styles["body"]))
-    story.append(Paragraph(esc(a["summary"]), styles["body"]))
-    story.extend(Paragraph(f"- {esc(r)}", styles["small"]) for r in a.get("reasons", []))
-    if a.get("points_breakdown"):
-        rows = [["Check Group", "Points"]] + [[b["group"], b["points"]] for b in a["points_breakdown"]]
-        story.extend([Paragraph("Points Breakdown", styles["h3"]), _simple_table(rows, [320, 180], styles)])
-    p_rows = _format_parsed_rows(report.get("parsed_components") or {})
-    if p_rows:
-        story.extend([Paragraph("Parsed URL Components", styles["h2"]), _simple_table([["Component", "Value"]] + p_rows, [160, 340], styles)])
+
+
+def build_findings_and_footer_sections(report: dict[str, Any], styles: dict[str, ParagraphStyle]) -> list[Any]:
+    """Build unified Findings, Nothing found, What this tool cannot see, unavailable, and next steps."""
+    story: list[Any] = [Paragraph("Findings", styles["h2"])]
+    findings = report.get("findings_display") or []
+    if findings:
+        for f in findings:
+            story.append(Paragraph(f"<b>{esc(f['tag'])} {esc(f['title'])}</b>", styles["body"]))
+            story.append(Paragraph(esc(_format_finding_text(f)), styles["body"]))
+            story.append(Paragraph(f"Why it matters: {esc(f['why_it_matters'])}", styles["small"]))
+    else:
+        story.append(Paragraph("No suspicious indicators were flagged by completed checks.", styles["body"]))
+    story.append(Paragraph("Nothing found by these checks", styles["h2"]))
+    nothing = report.get("nothing_found") or []
+    story.extend(Paragraph(f"[ -- ] {esc(line)}", styles["small"]) for line in nothing) if nothing else story.append(Paragraph("No completed checks returned a clear result.", styles["body"]))
+    story.extend([Paragraph("What this tool cannot see", styles["h2"]), Paragraph(esc(f"This tool does not read the page content, so it can miss a fake login page. {report['limitations']}"), styles["body"])])
+    unavail = report.get("unavailable_checks") or []
+    if unavail:
+        story.append(Paragraph("Unavailable / Not Completed Checks", styles["h2"]))
+        story.append(_simple_table([["Check", "Category", "Detail"]] + [[u["name"], u["category"], u["explanation"]] for u in unavail], [130, 90, 280], styles))
+    story.append(Paragraph("Suggested Next Steps", styles["h2"]))
+    story.extend(Paragraph(f"- {esc(step)}", styles["small"]) for step in report.get("suggested_next_steps", []))
     return story
 
 
 def build_intel_and_ml_sections(report: dict[str, Any], styles: dict[str, ParagraphStyle]) -> list[Any]:
-    """Build threat intelligence and ML prediction flowables."""
-    story: list[Any] = [Paragraph("Threat Intelligence", styles["h2"])]
+    """Build Technical details section (Threat Intelligence, ML Prediction, Parsed URL Components)."""
+    story: list[Any] = [Paragraph("Technical details", styles["h2"]), Paragraph("Threat Intelligence", styles["h3"])]
     intel = report.get("threat_intel") or []
     if intel:
-        rows = [["Source", "Status", "Record ID", "Queried At"]] + [_format_intel_row(lk) for lk in intel]
-        story.append(_simple_table(rows, [85, 165, 120, 130], styles))
+        story.append(_simple_table([["Source", "Status", "Record ID", "Queried At"]] + [_format_intel_row(lk) for lk in intel], [85, 165, 120, 130], styles))
     else:
         story.append(Paragraph("No threat intelligence lookups recorded.", styles["body"]))
-    story.append(Paragraph("ML Prediction", styles["h2"]))
+    story.append(Paragraph("ML Prediction", styles["h3"]))
     ml = report.get("ml_prediction")
     if ml:
         story.append(Paragraph(f"Model: {esc(ml['model_name'])} ({esc(ml['model_version'])}) | Label: {esc(ml['label'])} | Model score: {esc(ml['score'])} | Threshold: {esc(ml['threshold'])}", styles["body"]))
@@ -168,29 +180,7 @@ def build_intel_and_ml_sections(report: dict[str, Any], styles: dict[str, Paragr
         story.append(Paragraph("ML is not applicable to IP-address hosts (the model was trained on domain names).", styles["body"]))
     else:
         story.append(Paragraph("Machine learning prediction is not available.", styles["body"]))
-    return story
-
-
-def build_findings_and_footer_sections(report: dict[str, Any], styles: dict[str, ParagraphStyle]) -> list[Any]:
-    """Build local findings, enrichment (if present), unavailable, limitations, and next steps."""
-    story: list[Any] = [Paragraph("Local URL & Obfuscation Findings", styles["h2"])]
-    local = report.get("local_findings") or []
-    if local:
-        story.append(_simple_table([["Check", "Severity", "Explanation"]] + [[f["check_name"], f["severity"], f["explanation"]] for f in local], [130, 70, 300], styles))
-    else:
-        story.append(Paragraph("No local heuristic findings recorded.", styles["body"]))
-    enrich = report.get("enrichment_findings") or []
-    if enrich:
-        story.append(Paragraph("Enrichment (Brand / DNS / RDAP)", styles["h2"]))
-        story.append(_simple_table([["Check", "Severity", "Explanation"]] + [[f["check_name"], f["severity"], _format_enrichment_explanation(f)] for f in enrich], [130, 70, 300], styles))
-    unavail = report.get("unavailable_checks") or []
-    story.append(Paragraph("Unavailable / Not Completed Checks", styles["h2"]))
-    if unavail:
-        story.append(_simple_table([["Check", "Category", "Detail"]] + [[u["name"], u["category"], u["explanation"]] for u in unavail], [130, 90, 280], styles))
-    else:
-        story.append(Paragraph("All enabled checks completed.", styles["body"]))
-    story.append(Paragraph("Limitations", styles["h2"]))
-    story.append(Paragraph(esc(report["limitations"]), styles["body"]))
-    story.append(Paragraph("Suggested Next Steps", styles["h2"]))
-    story.extend(Paragraph(f"- {esc(step)}", styles["small"]) for step in report.get("suggested_next_steps", []))
+    p_rows = _format_parsed_rows(report.get("parsed_components") or {})
+    if p_rows:
+        story.extend([Paragraph("Parsed URL Components", styles["h3"]), _simple_table([["Component", "Value"]] + p_rows, [160, 340], styles)])
     return story

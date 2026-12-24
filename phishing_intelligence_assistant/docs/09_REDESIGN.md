@@ -7,9 +7,10 @@ Computed in plain Python from the internal assessment and findings; first match 
 1. internal level `high` -> Investigate
 2. internal level `inconclusive` -> Inconclusive
 3. internal level `medium` -> Take a closer look
-4. internal level `low_observed` and any finding `flagged` with severity low, medium or high -> Quick look suggested
-5. any check `unavailable` -> Inconclusive
-6. otherwise -> No indicators found
+4. internal level `low_observed` and (any flagged finding has severity `high`, OR flagged findings of severity `medium` or `high` come from two or more different groups; an ML phishing-like result counts as a flagged `medium` finding in group `ml`) -> Take a closer look
+5. internal level `low_observed` and any finding `flagged` with severity low, medium or high -> Quick look suggested
+6. any check `unavailable` -> Inconclusive
+7. otherwise -> No indicators found
 `info` findings never raise a verdict. No change to weights, bands or thresholds.
 
 ## Prompt 1: docs, design system, main page (plan Day 1)

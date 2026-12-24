@@ -10,6 +10,11 @@ from apps.analysis.models import (
     ParsedURLRecord,
     ThreatIntelLookupRecord,
 )
+from apps.analysis.presentation import (
+    build_findings_display,
+    build_nothing_found,
+    derive_investigation_verdict,
+)
 from apps.core.types import Finding
 from apps.risk_engine.engine import assess
 from apps.url_analyzer.defang import defang_url
@@ -151,6 +156,7 @@ def build_report(investigation: Investigation) -> dict[str, Any]:
     ml_rec = investigation.ml_predictions.first()
 
     local, enrichment, unavailable = _build_findings(findings, lookups)
+    verdict = derive_investigation_verdict(investigation.overall_level, findings, lookups)
     now_iso = timezone.now().isoformat()
     sub_iso = investigation.submitted_at.isoformat() if investigation.submitted_at else None
 
@@ -161,8 +167,17 @@ def build_report(investigation: Investigation) -> dict[str, Any]:
         "submitted_at": sub_iso,
         "submitted_url_defanged": defang_url(investigation.submitted_url),
         "submitted_url_raw": investigation.submitted_url,
+        "verdict": {
+            "key": verdict.key,
+            "label": verdict.label,
+            "symbol": verdict.symbol,
+            "sentence": verdict.sentence,
+            "css_class": verdict.css_class,
+        },
         "parsed_components": _build_parsed_components(parsed),
         "assessment": _build_assessment(investigation, findings),
+        "findings_display": build_findings_display(findings),
+        "nothing_found": build_nothing_found(findings, lookups, ml_rec),
         "local_findings": local,
         "enrichment_findings": enrichment,
         "threat_intel": _build_threat_intel(lookups),

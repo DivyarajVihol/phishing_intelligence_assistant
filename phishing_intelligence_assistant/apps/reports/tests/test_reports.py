@@ -125,8 +125,17 @@ class TestReports(TestCase):
         html = response.content.decode()
 
         self.assertIn(f"Investigation Report #{inv.id}", html)
-        self.assertIn("Overall Assessment", html)
-        self.assertIn("High risk", html)
+        self.assertIn("Verdict", html)
+        self.assertIn("Investigate", html)
+        self.assertIn("Findings", html)
+        self.assertIn("Nothing found by these checks", html)
+        self.assertIn("What this tool cannot see", html)
+        self.assertIn("This tool does not read the page content, so it can miss a fake login page.", html)
+        self.assertIn("Technical details", html)
+        self.assertNotIn("Local URL and Obfuscation Findings", html)
+        self.assertNotIn("Domain Enrichment", html)
+        self.assertNotIn("Points Breakdown", html)
+        self.assertNotIn("/ 100", html)
         self.assertIn("Threat Intelligence Lookups", html)
         self.assertIn("PhishTank", html)
         self.assertIn("URLhaus", html)
@@ -241,7 +250,7 @@ class TestReports(TestCase):
 
         resp_html = self.client.get(f"/report/{inv.id}/")
         html = resp_html.content.decode()
-        self.assertIn("24-Nov-2026 03:22 PM", html)
+        self.assertIn("24-Nov-2026 08:52 PM IST", html)
 
         resp_json = self.client.get(f"/report/{inv.id}/json/")
         data = json.loads(resp_json.content.decode("utf-8"))

@@ -1,6 +1,6 @@
 # Open-Source Phishing Intelligence and Investigation Assistant
 
-An explainable, defensible investigation assistant for suspicious URLs. The assistant analyzes user-submitted URLs through lexical heuristics, obfuscation checks, threat intelligence feeds (PhishTank, URLhaus), and machine learning predictions to produce an explainable risk score (0–100) and risk level.
+An explainable, defensible investigation assistant for suspicious URLs. The assistant analyzes user-submitted URLs through lexical heuristics, obfuscation checks, threat intelligence feeds (PhishTank, URLhaus), and machine learning predictions to produce a triage **verdict** ("is this URL worth checking?") and explainable findings.
 
 > **Important**: This tool is an **investigation assistant**, never a "safe/malicious" oracle. A lack of findings or feed matches does not establish that a URL is benign.
 
@@ -32,10 +32,10 @@ An explainable, defensible investigation assistant for suspicious URLs. The assi
 - **Controlled Redirect Checker** (`apps/url_analyzer/redirects.py`):
   - Optional server-side HTTP redirect chain checker (OFF by default; enable with `ENABLE_REDIRECT_CHECK=True` in `.env`). Follows up to 5 hops using HEAD (falling back to streaming GET if refused), pins connections to validated public IPs, blocks private/loopback/link-local/reserved IPs and non-HTTP(S) schemes/ports, and never downloads response bodies.
 - **Machine Learning Engine**: Domain-level classifier (model v2) trained on the PhiUSIIL dataset plus PhishTank verified phishing (shared-hosting domains excluded from training), with the decision threshold chosen on validation so about 90% of what it flags is truly phishing.
-- **Explainable Risk Engine**:
-  - Deterministic 0–100 risk score and categorical tiers (`High risk`, `Medium risk`, `Low observed risk`, `Inconclusive`).
-  - Transparent point breakdown by source category and completed check coverage.
-  - Confirmed threat feed matches force the score to ≥ 90.
+- **Explainable Verdict & Internal Risk Engine**:
+  - User-facing triage verdicts: `Investigate` (`x`), `Take a closer look` (`!!`), `Quick look suggested` (`!`), `No indicators found` (`--`), and `Inconclusive` (`?`).
+  - Internal deterministic 0–100 risk score and level (`high`, `medium`, `low_observed`, `inconclusive`) are stored in the database and JSON export for compatibility, never shown as a score or points table in the UI/PDF.
+  - Confirmed threat feed matches force the internal score to ≥ 90 and the verdict to `Investigate`.
 - **Investigation History**: Search and multi-facet filtering (URL/domain search, date range, risk tier, threat feed matches, status, ML classification) with pagination.
 - **Metrics Dashboard**: 30-day activity trends, risk distribution, top registered domains and TLDs, check availability, and ML prediction splits.
 - **Investigation Reports**: Downloadable PDF reports (`investigation-report-<id>.pdf`, generated via `reportlab` with defanged URLs and no hyperlinks) and machine-readable JSON exports with complete evidence records.
@@ -47,7 +47,7 @@ An explainable, defensible investigation assistant for suspicious URLs. The assi
 - **Backend**: Python 3.14.x (developed and tested on Python 3.14.4), Django 5.2 LTS, SQLite, LocMemCache, `reportlab==5.1.1` (PDF).
 - **Analysis & ML**: `urllib.parse`, `tldextract`, scikit-learn, pandas 2.3.x, numpy, joblib, `dnspython==2.9.2` (DNS).
 - **HTTP & Config**: `requests`, `python-dotenv`.
-- **Frontend**: Django templates, vanilla CSS (custom design tokens), vanilla JavaScript. No external CDNs or UI libraries.
+- **Frontend**: Django templates, vanilla CSS (dark terminal design tokens), vanilla JavaScript. Self-hosted fonts (`JetBrains Mono` 400/700 and `IBM Plex Sans` 400/600) with licence files in `static/fonts/` (`LICENSE-JetBrainsMono.txt`, `LICENSE-IBMPlexSans.txt`). No external CDNs or UI libraries.
 
 ---
 
