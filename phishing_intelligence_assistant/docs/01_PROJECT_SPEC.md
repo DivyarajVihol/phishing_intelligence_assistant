@@ -29,13 +29,13 @@ User accounts/login, multi-user permissions, browser extension, public API, HTML
 
 Plus **unavailable checks** (timeout, rate limit, no key): shown as "Unavailable / not completed". Never shown as "no match" or "safe".
 
-## Risk level and risk score
-The result shows **both**: a risk level badge (High risk, Medium risk, Low observed risk, Inconclusive) and a **risk score from 0 to 100, where higher means more suspicious**. Never call it a "safety score".
+## Verdict, risk level and risk score
+The user sees a **verdict** (`docs/09_REDESIGN.md`) and **findings**, never a numeric score, points table, or risk band. Risk level and risk score (0 to 100, higher means more suspicious) are internal only (engine, database, JSON).
 - Each check adds points when it finds something suspicious. Points are added up (max 100).
-- A confirmed PhishTank/URLhaus match forces the score to at least 90 and the level to High, whatever the other points are.
-- The result always shows a points breakdown (check -> points) and coverage ("Based on 4 of 6 checks"), so the number is never unexplained.
-- If too few checks completed, the level is Inconclusive and no score is shown.
-- All weights, caps and band edges live in `risk_engine/rules.py`, are tuned on the validation set (never the test set) and documented. The score is a transparent summary, not a probability.
+- A confirmed PhishTank/URLhaus match forces the internal score to at least 90 and the internal level to High, whatever the other points are.
+- Check coverage ("Based on 4 of 6 checks") is always shown so the user knows how many checks completed.
+- If too few checks completed, the internal level is Inconclusive and no score is recorded.
+- All weights, caps and band edges live in `risk_engine/rules.py`, are tuned on the validation set (never the test set) and documented. The score is a transparent internal summary, not a probability.
 
 ## Never open the submitted URL (hard rule)
 Nobody (user, browser or server) may follow a submitted URL by accident: no clickable link, no "visit site" button, no redirect to it, no auto-open, no preview. It is always shown as **defanged plain text** (`hxxps://example[.]com/path`). Details in `05_SECURITY_RULES.md`.

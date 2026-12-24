@@ -26,9 +26,7 @@
         <div class="score">
             <span class="score-number">{{ investigation.score }} / 100</span>
             <span class="score-caption">higher means more suspicious</span>
-            <div class="score-bar">
-                <div class="score-fill score-fill--{{ investigation.overall_level }}" style="width: {{ investigation.score }}%;"></div>
-            </div>
+            <progress class="meter-bar meter-bar--{{ investigation.overall_level }}" value="{{ investigation.score }}" max="100"></progress>
         </div>
         {% endif %}
     </div>

@@ -1,37 +1,62 @@
 {% extends "base.html" %}
+{% load defang dates %}
 
-{% block title %}Submit URL - Phishing Intelligence Assistant{% endblock %}
+{% block title %}phish-intel — Is this URL worth checking?{% endblock %}
 
 {% block content %}
-<div class="card submit-card">
-    <h1>Analyze Suspicious URL</h1>
-    <p class="subtitle">Submit a suspicious link for explainable lexical, threat-intelligence, and machine-learning risk analysis.</p>
+<div class="home-stack">
+    <div class="hero">
+        <h1>Is this URL worth checking?</h1>
+        <p class="hero-lead">Paste a suspicious link. The tool reports what it finds. It never turns the link into a clickable one and does not read the page.</p>
+    </div>
 
-    <form method="post" action="{% url 'submit' %}" class="submit-form" id="submit-form" novalidate>
+    <form method="post" action="{% url 'submit' %}" class="input-panel" id="submit-form" novalidate>
         {% csrf_token %}
-        <div class="form-group">
-            <label for="url-input" class="form-label">{{ form.url.label }}</label>
+        <label for="url-input" class="cmd-label"><span class="prompt">$</span> analyse</label>
+        <div class="input-row">
             {{ form.url }}
-            {% if form.url.errors %}
-                <div class="form-error">
-                    {% for error in form.url.errors %}
-                        <p class="error-text">{{ error }}</p>
-                    {% endfor %}
-                </div>
-            {% endif %}
+            <button type="submit" class="btn btn--primary btn--run" id="submit-btn">run check</button>
         </div>
-
-        <div class="form-actions">
-            <button type="submit" class="btn btn--primary" id="submit-btn">Analyse</button>
-            <a href="/history/" class="link-history">View History</a>
-        </div>
-    </form>
-
-    <div class="lookup-notice">
+        {% if form.url.errors %}
+            <div class="form-error">
+                {% for error in form.url.errors %}
+                    <p class="error-text">{{ error }}</p>
+                {% endfor %}
+            </div>
+        {% endif %}
+        <p class="warn-line"><span class="warn-tag">Warning</span> Do not open the suspicious link yourself. Paste it here as text.</p>
         <p class="notice">URLs submitted for analysis are queried against third-party threat intelligence services (PhishTank and URLhaus). Do not submit private credentials or internal company URLs.</p>
         {% if redirect_check_enabled %}
         <p class="notice">Redirect checking is enabled: the server contacts the submitted URL's host to read redirect headers without downloading page content.</p>
         {% endif %}
+    </form>
+
+    <div class="home-grid">
+        <section class="home-recent">
+            <h2 class="section-title">Recent checks</h2>
+            <div class="panel-list">
+                {% for item in recent_checks %}
+                <div class="recent-row">
+                    <span>{{ item.submitted_url|defang }}</span>
+                    <span class="recent-date">{{ item.submitted_at|fmt_date }}</span>
+                </div>
+                {% empty %}
+                <div class="recent-row">
+                    <span class="muted-text">No checks yet. Paste a URL above to run the first investigation.</span>
+                </div>
+                {% endfor %}
+            </div>
+        </section>
+
+        <aside class="home-side">
+            <h2 class="section-title">What gets checked</h2>
+            <div class="side-list">
+                <div>Known threat feeds</div>
+                <div>URL structure and wording</div>
+                <div>Domain name model</div>
+                <div>DNS and registration age</div>
+            </div>
+        </aside>
     </div>
 </div>
 {% endblock %}

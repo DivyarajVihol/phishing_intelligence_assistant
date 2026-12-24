@@ -358,7 +358,10 @@ class TestDateFormattingDisplay(TestCase):
 
     def test_pages_display_new_format(self) -> None:
         """Assert result, history, and dashboard pages render dates in the unified format."""
-        target_dt = datetime(2026, 11, 24, 15, 22, tzinfo=dt_timezone.utc)
+        target_dt = timezone.now().replace(hour=15, minute=22, second=0, microsecond=0)
+        local_dt = timezone.localtime(target_dt)
+        expected_date = local_dt.strftime("%d-%b-%Y")
+        expected_dt = local_dt.strftime("%d-%b-%Y %I:%M %p")
         inv = Investigation.objects.create(
             submitted_url="https://date-format-check.com/login",
             overall_level="high",
@@ -386,17 +389,61 @@ class TestDateFormattingDisplay(TestCase):
         res_resp = self.client.get(f"/result/{inv.id}/")
         self.assertEqual(res_resp.status_code, 200)
         res_html = res_resp.content.decode()
-        self.assertIn("24-Nov-2026 03:22 PM", res_html)
+        self.assertIn(expected_dt, res_html)
 
         # 2. History page
         hist_resp = self.client.get("/history/")
         self.assertEqual(hist_resp.status_code, 200)
         hist_html = hist_resp.content.decode()
-        self.assertIn("24-Nov-2026 03:22 PM", hist_html)
+        self.assertIn(expected_dt, hist_html)
 
         # 3. Dashboard page
         dash_resp = self.client.get("/dashboard/")
         self.assertEqual(dash_resp.status_code, 200)
         dash_html = dash_resp.content.decode()
-        self.assertIn("24-Nov-2026", dash_html)
+        self.assertIn(expected_date, dash_html)
+
+
+class TestDesignFoundation(TestCase):
+    """Tests for dark terminal foundation, main page recent checks, and no inline styles."""
+
+    def test_main_page_renders_shell_and_empty_recent(self) -> None:
+        """Assert '/' renders 200 with terminal header, active nav, and empty recent state."""
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode()
+        self.assertIn("phish-intel", html)
+        self.assertIn("Is this URL worth checking?", html)
+        self.assertIn("run check", html)
+        self.assertIn("What gets checked", html)
+        self.assertIn("No checks yet", html)
+        self.assertIn('class="is-active">analyse</a>', html)
+
+    def test_main_page_recent_checks_latest_four_defanged(self) -> None:
+        """Assert '/' shows at most 4 latest investigations defanged and never clickable."""
+        for idx in range(5):
+            Investigation.objects.create(
+                submitted_url=f"https://recent-{idx}.example.com/path",
+                overall_level="low_observed",
+                score=0,
+                summary="No indicators.",
+            )
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode()
+        self.assertNotIn("recent-0", html)
+        for idx in range(1, 5):
+            self.assertIn(f"hxxps://recent-{idx}[.]example[.]com/path", html)
+            self.assertNotIn(f"https://recent-{idx}.example.com/path", html)
+
+    def test_no_inline_styles_in_templates(self) -> None:
+        """Assert no HTML template contains an inline style= attribute."""
+        from pathlib import Path
+        from django.conf import settings
+
+        templates_dir = Path(settings.BASE_DIR) / "templates"
+        for html_file in templates_dir.rglob("*.html"):
+            content = html_file.read_text(encoding="utf-8")
+            self.assertNotIn("style=", content, f"Inline style found in {html_file}")
+
 

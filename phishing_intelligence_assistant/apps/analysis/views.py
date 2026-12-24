@@ -33,10 +33,16 @@ def submit(request: HttpRequest) -> HttpResponse:
                 return redirect(reverse("result", kwargs={"id": investigation.id}))
             except InvalidURLError as exc:
                 form.add_error("url", str(exc))
-        return render(request, "analysis/submit.html", {"form": form, "redirect_check_enabled": redirect_enabled})
+    else:
+        form = URLSubmissionForm()
 
-    form = URLSubmissionForm()
-    return render(request, "analysis/submit.html", {"form": form, "redirect_check_enabled": redirect_enabled})
+    recent_checks = Investigation.objects.order_by("-submitted_at", "-id")[:4]
+    context = {
+        "form": form,
+        "redirect_check_enabled": redirect_enabled,
+        "recent_checks": recent_checks,
+    }
+    return render(request, "analysis/submit.html", context)
 
 
 def result(request: HttpRequest, id: int) -> HttpResponse:

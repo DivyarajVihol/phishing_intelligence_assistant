@@ -2,6 +2,8 @@
 
 How to use: one phase = one Antigravity task. Paste the prompt, review the diff, run `python manage.py test`, commit as `Phase N: ...`, then move on. Phases 0 to 10 complete the MVP.
 
+For the UI/verdict redesign phases, see `docs/09_REDESIGN.md`.
+
 Every prompt below implicitly starts with:
 > Follow `AGENTS.md` and the docs named below. Touch only the listed files. No new dependencies. Run the tests, report files changed and results, then STOP.
 

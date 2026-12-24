@@ -13,7 +13,7 @@ class URLSubmissionForm(forms.Form):
             attrs={
                 "id": "url-input",
                 "class": "input-url",
-                "placeholder": "example.com/login or https://...",
+                "placeholder": "hxxps://example[.]com/login",
                 "autocomplete": "off",
                 "autofocus": "autofocus",
             }

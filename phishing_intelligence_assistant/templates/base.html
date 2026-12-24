@@ -4,30 +4,25 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Phishing Intelligence Assistant{% endblock %}</title>
+    <title>{% block title %}phish-intel{% endblock %}</title>
     <link rel="stylesheet" href="{% static 'css/style.css' %}">
     <script src="{% static 'js/app.js' %}" defer></script>
 </head>
 <body>
     <header class="app-header">
-        <div class="container">
-            <a href="{% url 'submit' %}" class="app-brand">Phishing Intelligence Assistant</a>
-            <nav class="app-nav">
-                <a href="{% url 'submit' %}">Submit URL</a>
-                <a href="{% url 'history' %}">History</a>
-                <a href="{% url 'dashboard' %}">Dashboard</a>
-            </nav>
-        </div>
+        <a href="{% url 'submit' %}" class="app-brand"><span class="prompt">&gt;_</span> phish-intel</a>
+        {% with url_name=request.resolver_match.url_name %}
+        <nav class="app-nav" aria-label="Main navigation">
+            <a href="{% url 'submit' %}"{% if url_name == 'submit' %} class="is-active"{% endif %}>analyse</a>
+            <a href="{% url 'history' %}"{% if url_name == 'history' %} class="is-active"{% endif %}>history</a>
+            <a href="{% url 'dashboard' %}"{% if url_name == 'dashboard' %} class="is-active"{% endif %}>dashboard</a>
+        </nav>
+        {% endwith %}
     </header>
 
     <main class="app-main">
         <div class="container">
-            {% block content %}
-            <div class="card">
-                <h1>Phishing Intelligence and Investigation Assistant</h1>
-                <p>Welcome to the investigation assistant. Ready for Phase 1 URL parsing and validation.</p>
-            </div>
-            {% endblock %}
+            {% block content %}{% endblock %}
         </div>
     </main>
 

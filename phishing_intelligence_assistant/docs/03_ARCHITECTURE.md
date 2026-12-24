@@ -61,6 +61,7 @@ Assessment:  level ("high"|"medium"|"low_observed"|"inconclusive"), score (int 0
 | `url_analyzer.lexical` | `check_lexical(p) -> list[Finding]` | Long URL, many subdomains, IP host, suspicious keywords, `@`; HTTPS as `info` only. Thresholds in `constants.py`. |
 | `url_analyzer.defang` | `defang_url(raw) -> str` | `http` -> `hxxp`, dots in the host -> `[.]`. Used for **every** display of a submitted URL. |
 | `risk_engine.engine` | `assess(findings) -> Assessment` | Pure function. All numbers in `rules.py`. |
+| `risk_engine.verdict` | `derive_verdict(...)` | Pure function deriving the user-facing verdict (rules in `docs/09_REDESIGN.md`). |
 | `analysis.services` | `analyse_url(raw) -> Investigation` | The only orchestrator. Catches per-module errors and records `unavailable` findings. |
 
 ## Risk score and level (all numbers live in `risk_engine/rules.py`; tune in Phase 11)

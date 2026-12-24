@@ -17,6 +17,8 @@ Django web app: user submits a suspicious URL, gets an explainable investigation
 9. **NEVER let anyone open a submitted URL**: show it only as defanged plain text (`defang_url`); no `<a href>`, buttons, redirects, iframes, previews or `urlize`; views never redirect to user data. See `docs/05`.
 10. Security: never fetch submitted URLs, except the opt-in redirect check (`ENABLE_REDIRECT_CHECK`, off by default), which never reads a page body; never log or print secrets; all outbound calls have timeouts; tests never touch the network. URLhaus records are malware intelligence, never phishing labels.
 11. If anything is ambiguous or a contract looks wrong, **ask a short question** instead of guessing.
+12. On this Windows machine pip.exe is blocked. Always run python -m pip ... and python manage.py ... (the .venv is active). Never call pip directly.
+13. pandas 2.3.x works on this machine. Do not upgrade pandas to 3.x, because that version is blocked by an application-control policy.
 
 ## Workflow
-One phase at a time. Write tests with the code. Run `python manage.py test`. End with: files changed, test result, anything left undone. Then stop and wait.
+One phase at a time. Write tests with the code. Run `python manage.py test apps ml`. End with: files changed, test result, anything left undone. Then stop and wait.
