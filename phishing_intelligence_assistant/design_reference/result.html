@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Result page (design reference)</title>
+
+
+<style>
+@font-face{font-family:'IBM Plex Sans';font-weight:400;src:url(fonts/ibm-plex-sans-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'IBM Plex Sans';font-weight:600;src:url(fonts/ibm-plex-sans-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:'JetBrains Mono';font-weight:400;src:url(fonts/jetbrains-mono-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'JetBrains Mono';font-weight:700;src:url(fonts/jetbrains-mono-latin-700-normal.woff2) format('woff2')}
+
+body{margin:0;background:#0F0F0F}
+a{color:#BDBDBD}a:hover{color:#F8F8F8}
+</style>
+
+</head>
+<body>
+<div style="min-height: 1240px; background: #0F0F0F; color: #F8F8F8; font-family: 'IBM Plex Sans', sans-serif; line-height: 1.5">
+  <header style="display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; padding: 18px 40px; background: #202020; border-bottom: 1px solid #333333; font-family: 'JetBrains Mono', monospace; font-size: 14px">
+    <div style="font-weight: 700; color: #F8F8F8"><span style="color: #5DD62C">&gt;_</span> phish-intel</div>
+    <nav style="display: flex; gap: 28px"><a href="home.html" style="text-decoration: none">analyse</a><a href="#history" style="text-decoration: none">history</a><a href="#dash" style="text-decoration: none">dashboard</a></nav>
+  </header>
+  <main style="max-width: 1100px; margin: 0 auto; padding: 32px 24px 48px; display: flex; flex-direction: column; gap: 28px">
+    <div style="font-family: 'JetBrains Mono', monospace; font-size: 15px; background: #202020; border-radius: 8px; padding: 16px 20px; overflow-wrap: anywhere">
+      <span style="color: #5DD62C">analyst@phish-intel:~$</span> analyse hxxps://parivaahan[.]nl
+    </div>
+
+    <section style="border: 2px solid #F2C230; border-radius: 8px; padding: 24px 28px; display: flex; flex-direction: column; gap: 8px">
+      <div style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #F2C230">VERDICT</div>
+      <h1 style="margin: 0; font-family: 'JetBrains Mono', monospace; font-size: 34px; color: #F2C230">! Quick look suggested</h1>
+      <p style="margin: 0; font-size: 17px">Minor indicators found. Nothing conclusive, but read the findings before trusting this link.</p>
+    </section>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+      <div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+        <h2 style="margin: 0; font-family: 'JetBrains Mono', monospace; font-size: 18px; color: #F8F8F8"><span style="color: #5DD62C">##</span> Findings</h2>
+        <article style="background: #202020; border-radius: 8px; padding: 18px 22px; display: flex; flex-direction: column; gap: 6px">
+          <div style="font-family: 'JetBrains Mono', monospace; font-weight: 700"><span style="color: #F2C230">[WARN]</span> No address records</div>
+          <div>parivaahan[.]nl had no A or AAAA DNS records at the time of the check.</div>
+          <div style="color: #BDBDBD; font-size: 14px">Why it matters: the site may be offline, taken down or not yet set up. This is a warning, not proof.</div>
+        </article>
+        <article style="background: #202020; border-radius: 8px; padding: 18px 22px; display: flex; flex-direction: column; gap: 6px">
+          <div style="font-family: 'JetBrains Mono', monospace; font-weight: 700"><span style="color: #7CC4FF">[INFO]</span> Domain age: 93 days</div>
+          <div>The domain was registered about three months before the check.</div>
+          <div style="color: #BDBDBD; font-size: 14px">Why it matters: phishing often uses young domains, though many honest sites are young too.</div>
+        </article>
+
+        <h2 style="margin: 14px 0 0; font-family: 'JetBrains Mono', monospace; font-size: 18px; color: #F8F8F8"><span style="color: #5DD62C">##</span> Nothing found by these checks</h2>
+        <div style="border: 1px solid #333333; border-radius: 8px; padding: 16px 22px; display: flex; flex-direction: column; gap: 8px; font-family: 'JetBrains Mono', monospace; font-size: 14px">
+          <div>[ -- ] PhishTank: no match at time of lookup</div>
+          <div>[ -- ] URLhaus: no match at time of lookup</div>
+          <div>[ -- ] URL structure and wording: no findings</div>
+          <div>[ -- ] ML domain model: not phishing-like (0.28, threshold 0.78)</div>
+        </div>
+
+        <div style="border: 2px solid #df2531; border-radius: 8px; padding: 20px 24px">
+          <h2 style="margin: 0 0 6px; font-family: 'JetBrains Mono', monospace; font-size: 16px; color: #FF6B6B">What this tool cannot see</h2>
+          <p style="margin: 0">It does not read the page content, so it can miss a fake login page. A missing threat-feed record does not mean a URL is safe.</p>
+        </div>
+      </div>
+
+      <aside style="flex: 1 1 280px; display: flex; flex-direction: column; gap: 14px">
+        <div style="background: #202020; border-radius: 8px; padding: 18px 20px; font-family: 'JetBrains Mono', monospace; font-size: 13px; display: flex; flex-direction: column; gap: 8px">
+          <div style="color: #F8F8F8; font-weight: 700">check log</div>
+          <div>&gt; parse url ........ done</div>
+          <div>&gt; threat feeds ..... done</div>
+          <div>&gt; url heuristics ... done</div>
+          <div>&gt; ml model ......... done</div>
+          <div>&gt; dns / rdap ....... done</div>
+          <div style="color: #BDBDBD">5 of 5 checks completed</div>
+        </div>
+        <div style="background: #202020; border-radius: 8px; padding: 18px 20px; display: flex; flex-direction: column; gap: 8px; font-size: 14px">
+          <div style="font-family: 'JetBrains Mono', monospace; color: #F8F8F8; font-weight: 700">next steps</div>
+          <div style="background: #df2531; color: #FFFFFF; font-weight: 600; border-radius: 6px; padding: 10px 12px">1. Do not open the link or enter any details.</div>
+          <div>2. Confirm through the organisation's official channel.</div>
+          <div>3. Report it to your security team.</div>
+        </div>
+        <button type="button" style="min-height: 44px; background: #5DD62C; color: #0F0F0F; border: 0; border-radius: 8px; font-family: 'JetBrains Mono', monospace; font-weight: 700; font-size: 14px">export --pdf</button>
+        <button type="button" style="min-height: 44px; background: transparent; color: #F8F8F8; border: 1px solid #555555; border-radius: 8px; font-family: 'JetBrains Mono', monospace; font-size: 14px">export --json</button>
+      </aside>
+    </div>
+  </main>
+</div>
+</body>
+</html>
