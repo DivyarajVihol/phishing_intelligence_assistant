@@ -1,11 +1,9 @@
-"""Compare curated gov/bank look-alike additions against Variant A and update docs/EVALUATION.md."""
+"""Compare second batch of curated look-alike additions against previous run and update docs/EVALUATION.md."""
 import time
 from pathlib import Path
 
 from apps.url_analyzer.brand import check_brand_similarity
-from apps.url_analyzer.constants import _LOOKALIKE_ONLY_DOMAINS
 from apps.url_analyzer.defang import defang_url
-from apps.url_analyzer.parser import parse_url
 from ml.evaluation.datasets import (
     load_benign_set,
     load_excluded_domains,
@@ -22,6 +20,11 @@ from ml.evaluation.run import (
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 EVALUATION_MD = BASE_DIR / "docs" / "EVALUATION.md"
+SECOND_BATCH_NEW = (
+    "cybercrime.gov.in", "mygov.in", "cowin.gov.in", "bhimupi.org.in", "licindia.in",
+    "sbicard.com", "bajajfinserv.in", "zerodha.com", "groww.in",
+    "airtel.in", "myntra.com", "meesho.com", "swiggy.com", "zomato.com",
+)
 
 
 def _fmt_rate(s: dict, count_key: str, rate_key: str) -> str:
@@ -29,35 +32,40 @@ def _fmt_rate(s: dict, count_key: str, rate_key: str) -> str:
     return f"{s[count_key]}/{s['total']} ({s[rate_key] * 100:.2f}%)"
 
 
+def _flag_table(title: str, rows: list[tuple[str, str, str, str]]) -> list[str]:
+    """Render a defanged table of newly flagged URLs."""
+    lines = ["", f"## {title}", "", "| # | Defanged URL | Verdict | Resembled Brand (Severity) |", "|---:|---|---|---|"]
+    if not rows:
+        lines.append("| - | *(none)* | - | - |")
+    else:
+        for idx, (durl, verdict, brand, sev) in enumerate(rows, start=1):
+            lines.append(f"| {idx} | `{durl}` | {verdict} | `{brand}` ({sev}) |")
+    return lines
+
+
 def _render_md(
     phish: dict,
     benign: dict,
     hard: dict,
-    new_benign_flags: list[tuple[str, str, str, str]],
+    new_benign: list[tuple[str, str, str, str]],
+    new_phish: list[tuple[str, str, str, str]],
     avg_ms: float,
     total: int,
 ) -> str:
-    """Render docs/EVALUATION.md with gov/bank before/after and preserved historical tables."""
+    """Render docs/EVALUATION.md with batch 2 before/after and preserved historical tables."""
     lines = [
-        "# Look-Alike Check Evaluation (Gov & Bank Additions)", "",
+        "# Look-Alike Check Evaluation (Batch 2 Additions)", "",
         f"- **Verified run**: {total} URLs in {avg_ms:.3f} ms/URL (`docs/BASELINE.md` unchanged)",
         "",
-        "## Before vs After (Curated Variant A -> Curated + Gov/Bank Additions)", "",
+        "## Before vs After (Batch 1 -> Batch 2)", "",
         "| Set | Before Quick+ | After Quick+ | Before Closer+ | After Closer+ |",
         "|---|---:|---:|---:|---:|",
         f"| Phishing (`Phishing.Database`, n=2,000) | 967/2000 (48.35%) | {_fmt_rate(phish, 'quick_or_higher_count', 'quick_or_higher_rate')} | 344/2000 (17.20%) | {_fmt_rate(phish, 'closer_or_higher_count', 'closer_or_higher_rate')} |",
         f"| Benign (`Majestic 50k-100k`, n=3,000) | 341/3000 (11.37%) | {_fmt_rate(benign, 'quick_or_higher_count', 'quick_or_higher_rate')} | 55/3000 (1.83%) | {_fmt_rate(benign, 'closer_or_higher_count', 'closer_or_higher_rate')} |",
         f"| Hard Benign (n=30) | 16/30 (53.33%) | {_fmt_rate(hard, 'quick_or_higher_count', 'quick_or_higher_rate')} | 2/30 (6.67%) | {_fmt_rate(hard, 'closer_or_higher_count', 'closer_or_higher_rate')} |",
-        "",
-        "## Newly Flagged Benign URLs (Defanged)", "",
-        "| # | Defanged URL | Verdict | Resembled Brand (Severity) |",
-        "|---:|---|---|---|",
     ]
-    if not new_benign_flags:
-        lines.append("| - | *(none)* | - | - |")
-    else:
-        for idx, (durl, verdict, brand, sev) in enumerate(new_benign_flags, start=1):
-            lines.append(f"| {idx} | `{durl}` | {verdict} | `{brand}` ({sev}) |")
+    lines.extend(_flag_table("Newly Flagged Benign URLs (Defanged)", new_benign))
+    lines.extend(_flag_table("Newly Flagged Phishing URLs (Defanged)", new_phish))
     lines.extend([
         "", "## Selection Decision", "",
         "- **Selection rule**: Benign Quick+ rise under 0.5 percentage points and `parivaahan[.]nl` flagged.",
@@ -84,8 +92,19 @@ def _render_md(
     return "\n".join(lines) + "\n"
 
 
+def _collect_new_flags(urls: list, new_brands: set[str]) -> list[tuple[str, str, str, str]]:
+    """Collect URLs flagged by one of the new batch-2 brand names."""
+    rows: list[tuple[str, str, str, str]] = []
+    for u in urls:
+        fs = check_brand_similarity(u)
+        if fs and fs[0].evidence.get("matched_brand") in new_brands:
+            rec = evaluate_url(u)
+            rows.append((rec.defanged_url, rec.verdict_label, fs[0].evidence["matched_brand"], fs[0].severity))
+    return rows
+
+
 def main() -> None:
-    """Re-run evaluation, collect newly flagged benign URLs, and update docs/EVALUATION.md."""
+    """Re-run evaluation, collect newly flagged URLs, and update docs/EVALUATION.md."""
     excluded = load_excluded_domains(DEFAULT_DATASET_CSV)
     phish_urls = load_phishing_set(DEFAULT_PHISHTRAP_CSV, excluded, limit=2000, seed=42)
     benign_urls = load_benign_set(DEFAULT_MAJESTIC_CSV, excluded, limit=3000, seed=42)
@@ -95,16 +114,12 @@ def main() -> None:
     benign = summarize_set([evaluate_url(u) for u in benign_urls], is_positive_set=False)
     hard = summarize_set([evaluate_url(u) for u in hard_urls], is_positive_set=False)
     elapsed = time.perf_counter() - t0
-    new_brands = {defang_url(d) for d in _LOOKALIKE_ONLY_DOMAINS}
-    new_benign_flags: list[tuple[str, str, str, str]] = []
-    for u in benign_urls + hard_urls:
-        fs = check_brand_similarity(u)
-        if fs and fs[0].evidence.get("matched_brand") in new_brands:
-            rec = evaluate_url(u)
-            new_benign_flags.append((rec.defanged_url, rec.verdict_label, fs[0].evidence["matched_brand"], fs[0].severity))
+    new_brands = {defang_url(d) for d in SECOND_BATCH_NEW}
+    new_benign = _collect_new_flags(benign_urls + hard_urls, new_brands)
+    new_phish = _collect_new_flags(phish_urls, new_brands)
     total = len(phish_urls) + len(benign_urls) + len(hard_urls)
-    EVALUATION_MD.write_text(_render_md(phish, benign, hard, new_benign_flags, (elapsed * 1000.0) / total, total), encoding="utf-8")
-    print(f"Updated {EVALUATION_MD} ({total} URLs in {elapsed:.2f}s). New benign flags: {len(new_benign_flags)}")
+    EVALUATION_MD.write_text(_render_md(phish, benign, hard, new_benign, new_phish, (elapsed * 1000.0) / total, total), encoding="utf-8")
+    print(f"Updated {EVALUATION_MD}. New benign flags: {len(new_benign)}, new phish flags: {len(new_phish)}")
 
 
 if __name__ == "__main__":

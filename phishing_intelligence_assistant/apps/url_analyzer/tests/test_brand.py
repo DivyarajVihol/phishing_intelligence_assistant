@@ -64,3 +64,14 @@ class TestBrandSimilarity(unittest.TestCase):
         self.assertNotIn("canarabank", BRAND_TOKENS)
         obf = check_obfuscation(parse_url("https://other-site.com/digilocker/login"))
         self.assertFalse(any(f.check_name == "obfuscation.brand_mismatch" for f in obf))
+
+    def test_second_batch_lookalike_and_isolation(self) -> None:
+        """Assert one-letter-off copies of second-batch brands flag, real ones do not, and BRAND_TOKENS excludes them."""
+        for real_url in ("https://zerodha.com/", "https://swiggy.com/", "https://cybercrime.gov.in/", "https://airtel.in/"):
+            self.assertEqual(check_brand_similarity(parse_url(real_url)), [], real_url)
+        for typo_url in ("https://zerodhaa.com/", "https://swigy.com/", "https://zomatoo.com/", "https://myntraa.com/", "https://sbicardd.com/"):
+            findings = check_brand_similarity(parse_url(typo_url))
+            self.assertEqual(len(findings), 1, typo_url)
+            self.assertEqual(findings[0].status, "flagged", typo_url)
+        for tok in ("zerodha", "swiggy", "zomato", "cybercrime"):
+            self.assertNotIn(tok, BRAND_TOKENS)

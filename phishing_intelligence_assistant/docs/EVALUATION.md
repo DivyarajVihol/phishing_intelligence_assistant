@@ -1,8 +1,8 @@
-# Look-Alike Check Evaluation (Gov & Bank Additions)
+# Look-Alike Check Evaluation (Batch 2 Additions)
 
-- **Verified run**: 5030 URLs in 1.922 ms/URL (`docs/BASELINE.md` unchanged)
+- **Verified run**: 5030 URLs in 2.196 ms/URL (`docs/BASELINE.md` unchanged)
 
-## Before vs After (Curated Variant A -> Curated + Gov/Bank Additions)
+## Before vs After (Batch 1 -> Batch 2)
 
 | Set | Before Quick+ | After Quick+ | Before Closer+ | After Closer+ |
 |---|---:|---:|---:|---:|
@@ -11,6 +11,12 @@
 | Hard Benign (n=30) | 16/30 (53.33%) | 16/30 (53.33%) | 2/30 (6.67%) | 2/30 (6.67%) |
 
 ## Newly Flagged Benign URLs (Defanged)
+
+| # | Defanged URL | Verdict | Resembled Brand (Severity) |
+|---:|---|---|---|
+| - | *(none)* | - | - |
+
+## Newly Flagged Phishing URLs (Defanged)
 
 | # | Defanged URL | Verdict | Resembled Brand (Severity) |
 |---:|---|---|---|

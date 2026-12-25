@@ -99,6 +99,20 @@ _LOOKALIKE_ONLY_DOMAINS = (
     "indusind.com",
     "federalbank.co.in",
     "yesbank.in",
+    "cybercrime.gov.in",
+    "mygov.in",
+    "cowin.gov.in",
+    "bhimupi.org.in",
+    "licindia.in",
+    "sbicard.com",
+    "bajajfinserv.in",
+    "zerodha.com",
+    "groww.in",
+    "airtel.in",
+    "myntra.com",
+    "meesho.com",
+    "swiggy.com",
+    "zomato.com",
 )
 
 BRAND_DOMAINS = _CORE_BRAND_DOMAINS + _LOOKALIKE_ONLY_DOMAINS
