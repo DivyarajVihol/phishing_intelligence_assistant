@@ -212,5 +212,7 @@ phishing_intelligence_assistant/
 ## Acknowledgements and Data Sources
 
 - **PhiUSIIL Phishing URL Dataset**: Used as training data for the domain-level machine learning model.
-- **PhishTank**: Community-verified phishing feed lookups.
+- **PhishTank**: Community-verified phishing feed lookups and training data.
 - **URLhaus by abuse.ch**: Malware distribution intelligence.
+- **Majestic Million** (CC BY 3.0): Popular domain list used for offline benign baseline evaluation.
+- **PhishTrap** (Hugging Face) and **Phishing.Database** (MIT): Offline phishing evaluation URLs.
