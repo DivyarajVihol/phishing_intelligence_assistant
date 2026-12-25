@@ -1,10 +1,20 @@
-# Look-Alike Check Evaluation (Curated Variant A Applied)
+# Look-Alike Check Evaluation (Gov & Bank Additions)
 
-- **Verified run**: 5030 URLs in 1.704 ms/URL (`docs/BASELINE.md` unchanged)
-- **Phishing (`Phishing.Database`, n=2,000)**: Quick+ `967/2000 (48.35%)`, Closer+ `344/2000 (17.20%)`
-- **Benign (`Majestic 50k-100k`, n=3,000)**: Quick+ `341/3000 (11.37%)`, Closer+ `55/3000 (1.83%)`
-- **Hard Benign (n=30)**: Quick+ `16/30 (53.33%)`, Closer+ `2/30 (6.67%)`
-- **`parivaahan[.]nl`**: Yes (medium)
+- **Verified run**: 5030 URLs in 1.922 ms/URL (`docs/BASELINE.md` unchanged)
+
+## Before vs After (Curated Variant A -> Curated + Gov/Bank Additions)
+
+| Set | Before Quick+ | After Quick+ | Before Closer+ | After Closer+ |
+|---|---:|---:|---:|---:|
+| Phishing (`Phishing.Database`, n=2,000) | 967/2000 (48.35%) | 967/2000 (48.35%) | 344/2000 (17.20%) | 344/2000 (17.20%) |
+| Benign (`Majestic 50k-100k`, n=3,000) | 341/3000 (11.37%) | 341/3000 (11.37%) | 55/3000 (1.83%) | 55/3000 (1.83%) |
+| Hard Benign (n=30) | 16/30 (53.33%) | 16/30 (53.33%) | 2/30 (6.67%) | 2/30 (6.67%) |
+
+## Newly Flagged Benign URLs (Defanged)
+
+| # | Defanged URL | Verdict | Resembled Brand (Severity) |
+|---:|---|---|---|
+| - | *(none)* | - | - |
 
 ## Selection Decision
 

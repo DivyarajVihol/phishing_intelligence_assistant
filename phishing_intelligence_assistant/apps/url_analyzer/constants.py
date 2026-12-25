@@ -43,7 +43,7 @@ LEXICAL_MAX_URL_LENGTH = 100
 LEXICAL_MAX_SUBDOMAINS = 3
 
 # Well-known brand domains for similarity and impersonation checks
-BRAND_DOMAINS = (
+_CORE_BRAND_DOMAINS = (
     # Indian banks, payment systems, and public services
     "sbi.co.in",
     "hdfcbank.com",
@@ -81,8 +81,30 @@ BRAND_DOMAINS = (
     "americanexpress.com",
 )
 
-# Derived brand tokens reused by obfuscation checks (no duplication)
-BRAND_TOKENS = tuple(dict.fromkeys(domain.split(".")[0] for domain in BRAND_DOMAINS))
+# Additional Indian government and bank domains for look-alike checks only (not path/subdomain check)
+_LOOKALIKE_ONLY_DOMAINS = (
+    "incometax.gov.in",
+    "uidai.gov.in",
+    "digilocker.gov.in",
+    "epfindia.gov.in",
+    "passportindia.gov.in",
+    "indiapost.gov.in",
+    "umang.gov.in",
+    "onlinesbi.sbi",
+    "canarabank.com",
+    "unionbankofindia.co.in",
+    "bankofindia.co.in",
+    "indianbank.in",
+    "idfcfirstbank.com",
+    "indusind.com",
+    "federalbank.co.in",
+    "yesbank.in",
+)
+
+BRAND_DOMAINS = _CORE_BRAND_DOMAINS + _LOOKALIKE_ONLY_DOMAINS
+
+# Derived brand tokens reused by obfuscation checks (excludes lookalike-only additions)
+BRAND_TOKENS = tuple(dict.fromkeys(domain.split(".")[0] for domain in _CORE_BRAND_DOMAINS))
 
 # Brand similarity length and distance thresholds
 BRAND_MIN_LABEL_LEN = 5

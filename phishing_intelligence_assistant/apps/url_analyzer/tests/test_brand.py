@@ -2,6 +2,8 @@
 import unittest
 
 from apps.url_analyzer.brand import check_brand_similarity
+from apps.url_analyzer.constants import BRAND_TOKENS
+from apps.url_analyzer.obfuscation import check_obfuscation
 from apps.url_analyzer.parser import parse_url
 
 
@@ -49,3 +51,16 @@ class TestBrandSimilarity(unittest.TestCase):
         """Assert short edit-distance-2 domain (maple.com) and unrelated domain produce no findings."""
         self.assertEqual(check_brand_similarity(parse_url("https://maple.com/")), [])
         self.assertEqual(check_brand_similarity(parse_url("https://example-garden-shop.org/")), [])
+
+    def test_new_gov_and_bank_domains_lookalike_and_isolation(self) -> None:
+        """Assert one-letter-off copies of new gov/bank brands flag, real ones do not, and BRAND_TOKENS excludes them."""
+        for real_url in ("https://incometax.gov.in/", "https://digilocker.gov.in/", "https://onlinesbi.sbi/", "https://canarabank.com/"):
+            self.assertEqual(check_brand_similarity(parse_url(real_url)), [], real_url)
+        for typo_url in ("https://incomtax.gov.in/", "https://digiloker.com/", "https://onlinesbii.com/", "https://canarabnk.com/", "https://uidaa.in/"):
+            findings = check_brand_similarity(parse_url(typo_url))
+            self.assertEqual(len(findings), 1, typo_url)
+            self.assertEqual(findings[0].status, "flagged", typo_url)
+        self.assertNotIn("digilocker", BRAND_TOKENS)
+        self.assertNotIn("canarabank", BRAND_TOKENS)
+        obf = check_obfuscation(parse_url("https://other-site.com/digilocker/login"))
+        self.assertFalse(any(f.check_name == "obfuscation.brand_mismatch" for f in obf))
