@@ -9,6 +9,7 @@ from apps.url_analyzer.constants import (
     BRAND_MAX_EDIT_DISTANCE,
     BRAND_MIN_LABEL_LEN,
 )
+from apps.url_analyzer.defang import defang_url
 
 _SEVERITY_RANK = {"high": 0, "medium": 1, "low": 2}
 
@@ -75,9 +76,10 @@ def check_brand_similarity(parsed: ParsedURL) -> list[Finding]:
     if best is None:
         return []
     _, dist, severity, brand_domain, reason = best
+    d_reg, d_brand = defang_url(reg), defang_url(brand_domain)
     return [Finding(
         check_name="brand.similarity", category="heuristic", status="flagged", severity=severity,
-        explanation=f"Registered domain '{reg}' resembles '{brand_domain}' ({reason}). This is a warning, not proof.",
-        evidence={"registered_domain": reg, "matched_brand": brand_domain, "distance": dist, "reason": reason},
+        explanation=f"Registered domain '{d_reg}' resembles '{d_brand}' ({reason}). This is a warning, not proof.",
+        evidence={"registered_domain": d_reg, "matched_brand": d_brand, "distance": dist, "reason": reason},
         source="brand",
     )]

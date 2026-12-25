@@ -19,21 +19,27 @@ class TestBrandSimilarity(unittest.TestCase):
             self.assertIn("warning, not proof", findings[0].explanation.lower())
 
     def test_exact_brand_domains_produce_no_finding(self) -> None:
-        """Assert exact brand domains paypal.com and sbi.co.in produce no findings."""
+        """Assert exact brand domains paypal.com, sbi.co.in, and parivahan.gov.in produce no findings."""
         self.assertEqual(check_brand_similarity(parse_url("https://www.paypal.com/")), [])
         self.assertEqual(check_brand_similarity(parse_url("https://www.sbi.co.in/")), [])
+        self.assertEqual(check_brand_similarity(parse_url("https://parivahan.gov.in/")), [])
 
     def test_same_label_different_suffix_is_medium(self) -> None:
         """Assert same brand label with different suffix (paypal.xyz) is medium severity."""
         findings = check_brand_similarity(parse_url("https://paypal.xyz/verify"))
         self.assertEqual(len(findings), 1)
         self.assertEqual(findings[0].severity, "medium")
+        self.assertIn("paypal[.]com", findings[0].explanation)
 
     def test_edit_distance_one_by_label_length(self) -> None:
-        """Assert distance 1 is medium for >=7-char labels (microsft.com) and low for 5-6-char labels."""
+        """Assert distance 1 / doubled / dropped letter is medium for >=7-char labels and low for 5-6-char."""
         med = check_brand_similarity(parse_url("https://microsft.com/"))
         self.assertEqual(len(med), 1)
         self.assertEqual(med[0].severity, "medium")
+        parivaahan = check_brand_similarity(parse_url("https://parivaahan.nl/"))
+        self.assertEqual(len(parivaahan), 1)
+        self.assertEqual(parivaahan[0].severity, "medium")
+        self.assertIn("parivahan[.]gov[.]in", parivaahan[0].explanation)
         for url in ("https://kodak.com/", "https://apply.com/", "https://paypay.ne.jp/"):
             low = check_brand_similarity(parse_url(url))
             self.assertEqual(len(low), 1, url)

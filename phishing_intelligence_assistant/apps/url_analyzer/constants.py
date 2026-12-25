@@ -56,6 +56,7 @@ BRAND_DOMAINS = (
     "phonepe.com",
     "npci.org.in",
     "irctc.co.in",
+    "parivahan.gov.in",
     "flipkart.com",
     # Global services, financial, and logistics brands
     "paypal.com",
